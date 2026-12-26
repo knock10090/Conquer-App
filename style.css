@@ -96,3 +96,27 @@
 .med-card .med-row{padding:11px 0}
 .med-card .med-row:first-of-type{border-top:0}
 .med-history{margin-top:7px}
+/* Conquer 1.5 · consolidated daily health log and movement references */
+.medication-section{margin-top:17px;padding-top:14px;border-top:1px solid var(--line)}
+.medication-section h3{margin:0 0 5px}
+.medication-entry{border-top:1px solid var(--line)}
+.medication-entry:first-of-type{border-top:0}
+.medication-entry .med-row{border-top:0;padding:12px 0}
+.med-detail{padding:0 0 12px 30px}
+.med-detail .med-note{grid-column:1/-1}
+.exercise-heading{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
+.exercise-heading strong,.exercise-heading label,.exercise-heading h2{min-width:0;flex:0 1 auto}
+.exercise-heading label{cursor:pointer;font-weight:700}
+.exercise-link{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;border:1px solid #50565a;border-radius:7px;background:#23282b;color:#cbd9e2;line-height:1;font-size:18px;font-weight:700;text-decoration:none;cursor:pointer;flex:none}
+.exercise-link:hover,.exercise-link:focus-visible{color:#fff;background:#323c44}
+.exercise-reference{display:inline-block;margin:0;padding:0;border:0;flex:none}
+.exercise-reference summary{list-style:none}
+.exercise-reference summary::-webkit-details-marker{display:none}
+.exercise-reference[open]{flex-basis:100%;max-width:100%}
+.example-options{display:grid;gap:5px;margin-top:6px;max-width:100%}
+.example-option{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;background:#22282c;border:1px solid #414c52;border-radius:7px;color:#d0dce3;text-decoration:none;font-size:13px;font-weight:650}
+.example-option:hover,.example-option:focus-visible{background:#303a40}
+.mobility-row .description>label{cursor:pointer}
+.mobility-row .description small{display:block}
+.workout-heading h2{margin:0}
+@media(max-width:560px){.med-detail{padding-left:0}.med-detail .field-label{font-size:12px}.exercise-link{min-width:34px;min-height:34px}}

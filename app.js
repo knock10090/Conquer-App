@@ -15,7 +15,7 @@ const fmt=(s,opts={weekday:'long',month:'long',day:'numeric'})=>parse(s).toLocal
 const monthTitle=s=>fmt(s+'-01',{month:'long',year:'numeric'});
 const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(parse(s))&&key(parse(s))===s;
 const dateTime=new Date();
-const defaultState=()=>({version:1,start:'2026-12-28',days:{},metrics:{},goals:{},hydration:{},clothing:{},nutrition:{},medications:{},settings:{intensity:'medium',waterTarget:128}});
+const defaultState=()=>({version:1,start:'2026-12-28',days:{},metrics:{},goals:{},hydration:{},clothing:{},nutrition:{},medications:{},medDetails:{},settings:{intensity:'medium',waterTarget:128}});
 let state=defaultState(),storageOK=true;
 try{const saved=localStorage.getItem(KEY);if(saved){const p=JSON.parse(saved);if(p.version===1&&p.days&&p.metrics&&p.goals&&validDate(p.start))state=p;}}catch{storageOK=false}
 function save(silent=true){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;return true}catch{storageOK=false;if(!silent)toast('Could not save on this device. Export a backup now.');return false}}
@@ -306,7 +306,7 @@ function hydrationSettings(){
 function nutritionEntry(d){return state.nutrition?.[d]||{}}
 function nutritionCard(d){
  const r=nutritionEntry(d);
- return section('Daily protein & creatine','<p class="small muted">Enter the total amount actually consumed today. Edit these fields as needed.</p><div class="form-grid nutrition-fields"><label class="field-wrap"><span class="field-label">Creatine (g)</span>'+num('nutrition-creatine',r.creatine,'Grams','data-date="'+d+'" aria-label="Creatine total grams"')+'</label><label class="field-wrap"><span class="field-label">Protein (g)</span>'+num('nutrition-protein',r.protein,'Grams','data-date="'+d+'" aria-label="Protein total grams"')+'</label></div><p class="small muted">Protein can include food and shakes. Values are optional daily totals, not prescribed doses or targets.</p>');
+ return section('Nutrition, supplements & medication','<p class="small muted">Enter the total amount actually consumed today. Edit these fields as needed.</p><div class="form-grid nutrition-fields"><label class="field-wrap"><span class="field-label">Creatine (g)</span>'+num('nutrition-creatine',r.creatine,'Grams','data-date="'+d+'" aria-label="Creatine total grams"')+'</label><label class="field-wrap"><span class="field-label">Protein (g)</span>'+num('nutrition-protein',r.protein,'Grams','data-date="'+d+'" aria-label="Protein total grams"')+'</label></div><p class="small muted">Protein can include food and shakes. Values are optional daily totals, not prescribed doses or targets.</p>'+medicationFields(d),'daily-health-card');
 }
 function saunaRounds(s){return Array.isArray(s?.saunaRounds)?s.saunaRounds:[]}
 function loggedRounds(s){return s?.sauna?saunaRounds(s).filter(r=>finiteEntry(r.minutes)&&Number(r.minutes)>0):[]}
@@ -345,16 +345,61 @@ function recoveryStats(m){
 
 function isSunday(d){return parse(d).getDay()===0}
 function medEntry(d){return state.medications?.[d]||{}}
-function medicationCard(d){
- const r=medEntry(d),meta='data-date="'+d+'"';
- const line=(k,name,schedule)=>'<label class="routine-row med-row">'+check('med-'+k,r[k]===true,'Record '+name+' taken',meta)+'<span class="description"><div>'+name+'</div><small>'+schedule+'</small></span></label>';
- return section('Medication log',line('metformin','Metformin taken','Daily')+(isSunday(d)?line('trt','TRT taken','Sunday'):'')+'<p class="small muted">Check only after taking your prescribed medication. This log does not provide dosing or missed-dose instructions.</p>','med-card');
+function medDetails(d,k){return state.medDetails?.[d]?.[k]||{}}
+function medicationFields(d){
+ const r=medEntry(d);
+ const line=(k,name,schedule)=>{
+   const taken=r[k]===true,detail=medDetails(d,k),meta='data-date="'+d+'" data-med="'+k+'"';
+   return '<div class="medication-entry"><label class="routine-row med-row">'+check('med-'+k,taken,'Record '+name+' taken','data-date="'+d+'"')+'<span class="description"><div>'+h(name)+' taken</div><small>'+schedule+'</small></span></label>'+
+   (taken?'<div class="form-grid med-detail"><label class="field-wrap"><span class="field-label">Dose taken (amount + unit)</span>'+input('text','med-detail-dose',detail.dose,'Amount and unit',meta+' maxlength="80" aria-label="'+h(name+' dose taken')+'"')+'</label><label class="field-wrap"><span class="field-label">Time taken (optional)</span>'+input('time','med-detail-time',detail.time,'',meta+' aria-label="'+h(name+' time taken')+'"')+'</label><label class="field-wrap med-note"><span class="field-label">Notes (optional)</span>'+input('text','med-detail-notes',detail.notes,'Additional details / split doses',meta+' maxlength="240" aria-label="'+h(name+' notes')+'"')+'</label></div>':'')+'</div>';
+ };
+ return '<div class="medication-section"><h3>Medication log</h3>'+line('metformin','Metformin','Daily')+(isSunday(d)?line('trt','TRT','Sunday'):'')+'<p class="small muted">Enter your actual prescribed medication dose and time if desired. Check only after taking it; no doses are suggested or prefilled.</p></div>';
+}
+function medDescription(d,k,label){
+ if(medEntry(d)[k]!==true)return null;
+ const r=medDetails(d,k);
+ return [label,r.dose,r.time].filter(Boolean).join(' · ');
 }
 function medicationStats(m){
  const dates=Object.keys(state.medications||{}).filter(d=>d.startsWith(m)).sort();
  const met=dates.filter(d=>medEntry(d).metformin===true),trt=dates.filter(d=>medEntry(d).trt===true);
  const last=dates.filter(d=>medEntry(d).metformin===true||medEntry(d).trt===true).slice(-7).reverse();
- return section('Medication records · '+h(monthTitle(m)),'<div class="benchmark-row"><span>Metformin entries marked taken</span><strong>'+met.length+'</strong></div><div class="benchmark-row"><span>TRT entries marked taken</span><strong>'+trt.length+'</strong></div>'+(last.length?last.map(d=>'<button class="history-row med-history" data-action="goto" data-value="'+d+'"><div><strong>'+h(fmt(d,{month:'short',day:'numeric'}))+'</strong><small>'+[medEntry(d).metformin?'Metformin':null,medEntry(d).trt?'TRT':null].filter(Boolean).join(' · ')+'</small></div><span class="success-text">✓ Taken</span></button>').join(''):'<p class="small muted">No medication entries recorded this month.</p>')+'<p class="small muted">Unchecked dates are unrecorded, not a determination that a dose was missed.</p>');
+ return section('Medication records · '+h(monthTitle(m)),'<div class="benchmark-row"><span>Metformin entries marked taken</span><strong>'+met.length+'</strong></div><div class="benchmark-row"><span>TRT entries marked taken</span><strong>'+trt.length+'</strong></div>'+(last.length?last.map(d=>'<button class="history-row med-history" data-action="goto" data-value="'+d+'"><div><strong>'+h(fmt(d,{month:'short',day:'numeric'}))+'</strong><small>'+h([medDescription(d,'metformin','Metformin'),medDescription(d,'trt','TRT')].filter(Boolean).join(' | '))+'</small></div><span class="success-text">✓ Taken</span></button>').join(''):'<p class="small muted">No medication entries recorded this month.</p>')+'<p class="small muted">Unchecked dates are unrecorded, not a determination that a dose was missed.</p>');
+}
+
+
+const EXAMPLES={
+ squat:[['Goblet squat','https://www.muscleandstrength.com/exercises/dumbbell-goblet-squat'],['Barbell squat','https://www.muscleandstrength.com/exercises/squat.html']],
+ bench:[['Barbell bench press','https://www.muscleandstrength.com/exercises/barbell-bench-press.html']],
+ pulldown:[['Lat pulldown','https://cdn.muscleandstrength.com/exercises/wide-grip-pull-down']],
+ rdl:[['Romanian deadlift','https://www.muscleandstrength.com/exercises/romanian-deadlift']],
+ pullup:[['Strict pull-up','https://www.youtube.com/watch?v=9yVGh3XbJ34'],['Band-assisted pull-up','https://www.youtube.com/watch?v=B_VkNQS5YLs'],['Machine-assisted pull-up','https://www.youtube.com/watch?v=BOqrRMjxkj8']],
+ carry:[['Dumbbell farmer’s carry','https://www.muscleandstrength.com/exercises/farmers-walk']],
+ plank:[['Forearm plank','https://www.muscleandstrength.com/node/3628']],
+ deadlift:[['Trap bar deadlift','https://www.muscleandstrength.com/exercises/trap-bar-deadlift'],['Barbell deadlift','https://www.nasm.org/resource-center/exercise-library/barbell-deadlift']],
+ shoulder:[['Seated dumbbell shoulder press','https://cdn.muscleandstrength.com/exercises/seated-dumbbell-press.html']],
+ row:[['Seated cable row','https://cdn.muscleandstrength.com/exercises/seated-row.html']],
+ split:[['Bulgarian split squat','https://www.youtube.com/watch?v=EC-8WL5y3GY']],
+ curl:[['Standing dumbbell curl','https://www.muscleandstrength.com/exercises/standing-dumbbell-curl.html']],
+ kneeraise:[['Hanging knee raise','https://cdn.muscleandstrength.com/exercises/hanging-knee-raise.html']],
+ catcow:[['Cat–cow stretch','https://health.clevelandclinic.org/cat-cow-stretch']],
+ openbook:[['Open-book rotation','https://www.youtube.com/watch?v=OW6YHlxY6JI']],
+ hipflexor:[['Half-kneeling hip flexor stretch','https://www.southtees.nhs.uk/resources/hip-stretch-in-half-kneeling/']],
+ hamstring:[['Supine hamstring stretch','https://johnshopkinsbmcib.staywellsolutionsonline.com/Library/Encyclopedia/3%2C90608']],
+ calf:[['Wall calf stretch','https://ruh.nhs.uk/patients/services/physiotherapy/documents/PHY054_Plantar_heel_pain.pdf#page=5']],
+ pec:[['Doorway chest stretch','https://healthlibrary.overlakehospital.org/orthopedics/management/doorway-pectoral-stretch-flexibility']],
+ ankle:[['Knee-to-wall ankle rocks','https://us.physitrack.com/home-exercise-video/knee-to-wall---ankle-dorsiflexion']],
+ glute:[['Supine figure-four stretch','https://us.physitrack.com/home-exercise-video/supine-figure-4-stretch']],
+ bike:[['Peloton cycling form and setup','https://www.onepeloton.com/en-CA/blog/correct-cycling-form']],
+ tread:[['Treadmill walking guide','https://www.onepeloton.com/blog/treadmill-workouts-for-beginners']],
+ endurance:[['Peloton cycling form and setup','https://www.onepeloton.com/en-CA/blog/correct-cycling-form'],['Treadmill walking guide','https://www.onepeloton.com/blog/treadmill-workouts-for-beginners']]
+};
+function exerciseReference(id,name){
+ const refs=EXAMPLES[id];if(!refs?.length)return '';
+ const label='Exercise example: '+name;
+ const link=(r,iconOnly=false)=>'<a class="'+(iconOnly?'exercise-link':'example-option')+'" href="'+h(r[1])+'" target="_blank" rel="noopener noreferrer" aria-label="'+h('View '+r[0]+' example (opens a new tab)')+'" title="'+h('View '+r[0]+' example')+'">'+(iconOnly?'↗':h(r[0])+' <span aria-hidden="true">↗</span>')+'</a>';
+ if(refs.length===1)return link(refs[0],true);
+ return '<details class="exercise-reference"><summary class="exercise-link" aria-label="'+h(label)+'" title="'+h(label)+'">↗</summary><div class="example-options">'+refs.map(r=>link(r)).join('')+'</div></details>';
 }
 
 function nav(t){tab=t;render();window.scrollTo({top:0,behavior:'instant'})}
@@ -373,11 +418,11 @@ let total=0,doneSets=0;if(p.ex){total=p.ex.reduce((n,x)=>n+rowCount(d,x),0);done
 const inStart=diff(d,state.start)>=0;const weekLabel='WEEK '+(weekN(d)+1);
 return '<div class="page-head"><div>'+(inStart?'<div class="eyebrow">'+weekLabel+' · '+h(phase(d))+'</div>':'')+'<h1>TRAINING LOG</h1><p class="subtitle">'+h(fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))+'</p></div>'+datebar()+'</div>'+
 '<div class="stats">'+stat('THIS WEEK',done+'/7','Sessions logged')+stat('BODY WEIGHT',weight?h(weight.value)+' <small style="display:inline;font-size:12px">lb</small>':'—',weight?'Last recorded':'Add a check-in')+stat('STRICT PULL-UPS',bestStrictRecorded('')??'—','Best recorded strict set/test')+'</div>'+
-weekStrip()+weighInCard(d)+medicationCard(d)+
-'<section class="card"><div class="work-head"><div><div class="eyebrow">'+h(t==='A'||t==='B'?'Strength':t==='mobility'||t==='rest'?'Recovery':'Conditioning')+'</div><h2>'+h(p.name)+'</h2><p class="subtitle">'+h(p.desc)+(p.mins?' · '+p.mins+' min':'')+'</p></div><select id="workoutType" aria-label="Change workout for selected date">'+Object.entries(TYPES).map(([k,v])=>'<option value="'+k+'" '+(k===t?'selected':'')+'>'+h(v.name)+'</option>').join('')+'</select></div>'+
+weekStrip()+weighInCard(d)+
+'<section class="card"><div class="work-head"><div><div class="eyebrow">'+h(t==='A'||t==='B'?'Strength':t==='mobility'||t==='rest'?'Recovery':'Conditioning')+'</div><div class="exercise-heading workout-heading"><h2>'+h(p.name)+'</h2>'+exerciseReference(t,p.name)+'</div><p class="subtitle">'+h(p.desc)+(p.mins?' · '+p.mins+' min':'')+'</p></div><select id="workoutType" aria-label="Change workout for selected date">'+Object.entries(TYPES).map(([k,v])=>'<option value="'+k+'" '+(k===t?'selected':'')+'>'+h(v.name)+'</option>').join('')+'</select></div>'+
 (t!==planned(d)?'<p class="small muted">Schedule adjusted for this day. '+btn('Use scheduled','reset-type','ghost')+'</p>':'')+
 (p.ex?'<div class="profile-line section-gap"><span class="field-label">Working sets completed</span><span class="tag" id="setProgress">'+doneSets+' / '+total+'</span></div><div class="progress-line"><div class="green" style="width:'+((doneSets/total)*100)+'%"></div></div>'+
-'<p class="small muted">'+(weekN(d)<2?'Start with two working sets; leave 2–3 good reps in reserve.':'Warm up first. Leave 2–3 reps in reserve and progress only when ready.')+' Log actual load and reps; for pull-ups, choose strict or the assistance method for each set. Dumbbells: log weight per hand.</p>'+p.ex.map(x=>renderExercise(d,x)).join(''):t==='rest'?'<div class="notice section-gap">It’s okay to fully rest. Choose mobility below if you feel up to it.</div>':t==='mobility'?'<p class="small muted">Move gently and stop before pain. No need to force range of motion.</p>':cardioFields(s))+
+'<p class="small muted">'+(weekN(d)<2?'Start with two working sets; leave 2–3 good reps in reserve.':'Warm up first. Leave 2–3 reps in reserve and progress only when ready.')+' Log actual load and reps; for pull-ups, choose strict or the assistance method for each set. Dumbbells: log weight per hand. Tap ↗ by an exercise for a form example.</p>'+p.ex.map(x=>renderExercise(d,x)).join(''):t==='rest'?'<div class="notice section-gap">It’s okay to fully rest. Choose mobility below if you feel up to it.</div>':t==='mobility'?'<p class="small muted">Move gently and stop before pain. No need to force range of motion.</p>':cardioFields(s))+
 '<div class="section-gap">'+btn(s.complete?'✓ Session complete — undo':'Mark session complete','toggle-complete','full '+(s.complete?'done':'primary'))+'</div>'+
 '</section>'+
 ((t!=='A'&&t!=='B')?mobility(d):'')+
@@ -385,11 +430,11 @@ nutritionCard(d)+saunaCard(d,s)+section('Session notes','<label class="field-lab
 '<div class="footer-note">'+(storageOK?'Saved automatically on this device.':'Storage is unavailable. Export a backup from Program.')+' &nbsp;·&nbsp; You can select any date and edit its log.</div>';
 }
 function renderExercise(d,x){let n=rowCount(d,x),arr=existing(d).exercises?.[x.id]||[],finished=setCount(d,x)===n,prev=previous(d,x.id),recommendation=nextSuggestion(x,exerciseHistory(d,x.id));
-return '<div class="exercise '+(finished?'complete':'')+'"><div class="exercise-top">'+check('exercise',finished,'Complete '+x.name,'data-ex="'+x.id+'"')+'<div class="exercise-name"><strong>'+h(x.name)+'</strong><span class="muted">'+n+' × '+h(x.target)+'</span>'+(prev?'<span class="muted">Last: '+h(prev)+'</span>':'')+'</div></div>'+suggestionMarkup(x,recommendation,'Suggested working target')+'<div class="set-table">'+(x.id==='pullup'?'':'<div class="set-row set-header"><span>Set</span><span>'+h(x.unit)+'</span><span>'+h(x.weight)+'</span><span>Done</span></div>')+
+return '<div class="exercise '+(finished?'complete':'')+'"><div class="exercise-top">'+check('exercise',finished,'Complete '+x.name,'data-ex="'+x.id+'"')+'<div class="exercise-name"><div class="exercise-heading"><strong>'+h(x.name)+'</strong>'+exerciseReference(x.id,x.name)+'</div><span class="muted">'+n+' × '+h(x.target)+'</span>'+(prev?'<span class="muted">Last: '+h(prev)+'</span>':'')+'</div></div>'+suggestionMarkup(x,recommendation,'Suggested working target')+'<div class="set-table">'+(x.id==='pullup'?'':'<div class="set-row set-header"><span>Set</span><span>'+h(x.unit)+'</span><span>'+h(x.weight)+'</span><span>Done</span></div>')+
 Array.from({length:n},(_,i)=>{const r=arr[i]||{};const meta='data-ex="'+x.id+'" data-set="'+i+'"';if(x.id==='pullup')return pullupRow(r,i,meta);return '<div class="set-row"><span class="set-label">Set '+(i+1)+'</span>'+num('reps',r.reps,'—',meta+' aria-label="'+h(x.name+' set '+(i+1)+' '+x.unit)+'"')+num('weight',r.weight,'—',meta+' aria-label="'+h(x.name+' set '+(i+1)+' '+x.weight)+'"')+check('setdone',r.done,'Complete '+x.name+' set '+(i+1),meta)+'</div>'}).join('')+
 '<div class="buttons">'+(n<12?btn('+ Add set','add-set','ghost',x.id):'')+(n>((weekN(d)<2)?Math.min(2,x.sets):x.sets)?btn('Remove last','remove-set','ghost',x.id):'')+'</div></div>'+ratingMarkup(d,x)+'</div>'}
 function cardioFields(s){return '<div class="notice section-gap">Keep a conversational pace. Increase time or intensity gradually, not both at once.</div><div class="form-grid section-gap"><label class="field-wrap"><span class="field-label">Actual minutes</span>'+num('minutes',s.minutes,'30','aria-label="Actual minutes"')+'</label><label class="field-wrap"><span class="field-label">Distance (mi)</span>'+num('distance',s.distance,'Optional','aria-label="Distance in miles"')+'</label><label class="field-wrap"><span class="field-label">Average heart rate (bpm)</span>'+num('hr',s.hr,'Optional','aria-label="Average heart rate"')+'</label><label class="field-wrap"><span class="field-label">Effort (1–10)</span>'+num('rpe',s.rpe,'Optional','max="10" aria-label="Effort 1 to 10"')+'</label></div>'}
-function mobility(d){const s=existing(d),count=MOB.filter(x=>s.mob?.[x[0]]).length;return section('Mobility & stretching <span class="tag">'+count+'/'+MOB.length+'</span>','<p class="small muted">10–15 minutes, easy range of motion. Breathe normally; never push through sharp pain.</p><div class="progress-line"><div class="green" style="width:'+count/MOB.length*100+'%"></div></div>'+MOB.map(([id,n,duration,desc])=>'<label class="routine-row">'+check('mob',s.mob?.[id],'Complete '+n,'data-mob="'+id+'"')+'<span class="description"><div>'+h(n)+'</div><small>'+h(desc)+'</small></span><span class="duration">'+duration+'</span></label>').join('')+'<p class="small muted">For cardio days, do a few before or after the session, or complete the full sequence on your recovery day.</p>')}
+function mobility(d){const s=existing(d),count=MOB.filter(x=>s.mob?.[x[0]]).length;return section('Mobility & stretching <span class="tag">'+count+'/'+MOB.length+'</span>','<p class="small muted">10–15 minutes, easy range of motion. Breathe normally; never push through sharp pain.</p><div class="progress-line"><div class="green" style="width:'+count/MOB.length*100+'%"></div></div>'+MOB.map(([id,n,duration,desc])=>'<div class="routine-row mobility-row">'+check('mob',s.mob?.[id],'Complete '+n,'data-mob="'+id+'" id="mob-'+id+'"')+'<div class="description"><div class="exercise-heading"><label for="mob-'+id+'">'+h(n)+'</label>'+exerciseReference(id,n)+'</div><label for="mob-'+id+'"><small>'+h(desc)+'</small></label></div><span class="duration">'+duration+'</span></div>').join('')+'<p class="small muted">For cardio days, do a few before or after the session, or complete the full sequence on your recovery day.</p>')}
 function calendar(){
 const dates=monthDates(calMonth),records=Object.keys(state.days).filter(d=>d.startsWith(calMonth)&&hasData(d)).sort().reverse();
 return '<div class="page-head"><div><div class="eyebrow">Your schedule</div><h1>CALENDAR</h1><p class="subtitle">Tap any day to log or review training.</p></div></div><section class="card"><div class="calendar-head">'+btn('‹','cal-prev','ghost')+'<h2>'+h(monthTitle(calMonth))+'</h2>'+btn('›','cal-next','ghost')+'</div><div class="calendar-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<div class="weekday">'+x+'</div>').join('')+
@@ -495,11 +540,19 @@ else if(a==='export-json')download('Conquer-backup-'+today()+'.json',JSON.string
 else if(a==='export-csv')exportCSV()
 else if(a==='import-json')$('#importFile').click()
 });
+function saveMedDetail(el){
+ const f=el.dataset.field,d=el.dataset.date,k=el.dataset.med,field=f.slice(11),value=el.value;
+ if(!validDate(d)||!['metformin','trt'].includes(k)||k==='trt'&&!isSunday(d)||medEntry(d)[k]!==true)return;
+ if(field==='time'&&value!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return;
+ const r=((state.medDetails??={})[d]??={})[k]??={};
+ r[field]=String(value).slice(0,field==='notes'?240:80);save(false);
+}
 document.addEventListener('input',ev=>{
 const el=ev.target,f=el.dataset.field;if(!f||el.type==='checkbox'||f==='pull-method'||f==='pull-band')return;
 if(el.type==='number'&&el.value!==''&&(!Number.isFinite(+el.value)||+el.value<0||f==='rpe'&&+el.value>10)){return}
 const value=el.type==='number'?(el.value===''?'':Number(el.value)):el.value;
-if(f==='nutrition-creatine'||f==='nutrition-protein'){
+if(['med-detail-dose','med-detail-time','med-detail-notes'].includes(f)){saveMedDetail(el)}
+else if(f==='nutrition-creatine'||f==='nutrition-protein'){
  const d=el.dataset.date;if(!validDate(d))return;
  const k=f.slice(10),r=(state.nutrition??={})[d]??={};r[k]=value;
  if(!finiteEntry(r.creatine)&&!finiteEntry(r.protein))delete state.nutrition[d];
@@ -517,7 +570,7 @@ else if(f.startsWith('goal-')){(state.goals[progressMonth]??={})[f.slice(5)]=val
 else updateSessionField(f,value)
 });
 document.addEventListener('change',ev=>{
-const el=ev.target,f=el.dataset.field;if(el.id==='selectDate'){selectDate(el.value);return}
+const el=ev.target,f=el.dataset.field;if(['med-detail-dose','med-detail-time','med-detail-notes'].includes(f)){saveMedDetail(el);return}if(el.id==='selectDate'){selectDate(el.value);return}
 if(el.id==='waterDate'){if(validDate(el.value)&&el.value<=today()){waterDate=el.value;render()}return}
 if(f==='pull-method'||f==='pull-band'){
  const i=Number(el.dataset.set);if(!Number.isInteger(i)||i<0||i>=12)return;
@@ -536,7 +589,7 @@ if(el.type!=='checkbox'||!f)return;
 if(f==='med-metformin'||f==='med-trt'){
  const d=el.dataset.date;if(!validDate(d)||f==='med-trt'&&!isSunday(d))return;
  const k=f.slice(4),r=(state.medications??={})[d]??={};if(el.checked)r[k]=true;else delete r[k];
- if(!Object.keys(r).length)delete state.medications[d];save(false);return;
+ if(!Object.keys(r).length)delete state.medications[d];save(false);render();return;
 }
 if(f==='exercise'){const ex=TYPES[type(selected)].ex?.find(x=>x.id===el.dataset.ex);if(ex)checkAll(selected,ex);return}
 if(f==='setdone'){setEntry(selected,el.dataset.ex,+el.dataset.set).done=el.checked;save(false);render();return}
@@ -545,7 +598,7 @@ if(f==='sauna'){const s=session(selected,type(selected),true);s.sauna=el.checked
 });
 function download(name,data,mime){let u=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);toast('Export prepared.')}
 function exportCSV(){
- const header=['Date','Session','Completed','Exercise','Set','Reps/seconds','Weight or assistance (lb)','Set complete','Difficulty (1–5)','Cardio minutes','Distance mi','Avg HR','Effort','Notes','Weight lb','Waist in','Pull-ups','Push-ups','Hang seconds','Resting HR','Mobility movements completed','Sauna','Pull-up assistance method','Band color / description','Water intake fl oz','Pants size','Pants fit','Shirt size','Shirt fit','Belt notch','Clothing notes','Creatine (g)','Protein (g)','Sauna session','Sauna start time','Sauna duration (min)','Sauna temperature (F)','Sauna cooldown (min)','Metformin marked taken','TRT marked taken'];
+ const header=['Date','Session','Completed','Exercise','Set','Reps/seconds','Weight or assistance (lb)','Set complete','Difficulty (1–5)','Cardio minutes','Distance mi','Avg HR','Effort','Notes','Weight lb','Waist in','Pull-ups','Push-ups','Hang seconds','Resting HR','Mobility movements completed','Sauna','Pull-up assistance method','Band color / description','Water intake fl oz','Pants size','Pants fit','Shirt size','Shirt fit','Belt notch','Clothing notes','Creatine (g)','Protein (g)','Sauna session','Sauna start time','Sauna duration (min)','Sauna temperature (F)','Sauna cooldown (min)','Metformin marked taken','TRT marked taken','Metformin dose','Metformin time','Metformin notes','TRT dose','TRT time','TRT notes'];
  const cells=[header],row=(columns={})=>{const r=Array(header.length).fill('');for(const [i,v] of Object.entries(columns))r[+i]=v??'';cells.push(r)};
  for(const d of Object.keys(state.days).sort()){
    for(const [t,s] of Object.entries(state.days[d].sessions||{})){
@@ -567,11 +620,11 @@ function exportCSV(){
  for(const d of Object.keys(state.hydration||{}).sort())row({0:d,1:'Hydration',24:waterTotal(d)});
  for(const [m,r] of Object.entries(state.clothing||{}).sort())row({0:r.date,1:'Monthly clothing fitment',25:r.pantsSize,26:r.pantsFit,27:r.shirtSize,28:r.shirtFit,29:r.beltNotch,30:r.notes});
  for(const [d,r] of Object.entries(state.nutrition||{}).sort())row({0:d,1:'Daily nutrition',31:r.creatine,32:r.protein});
- for(const [d,r] of Object.entries(state.medications||{}).sort())row({0:d,1:'Medication log',38:r.metformin===true?'Yes':'',39:r.trt===true?'Yes':''});
+ for(const [d,r] of Object.entries(state.medications||{}).sort()){const a=r.metformin===true?medDetails(d,'metformin'):{},b=r.trt===true?medDetails(d,'trt'):{};row({0:d,1:'Medication log',38:r.metformin===true?'Yes':'',39:r.trt===true?'Yes':'',40:a.dose,41:a.time,42:a.notes,43:b.dose,44:b.time,45:b.notes})}
  const safe=x=>{let s=String(x??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
  download('Conquer-log-'+today()+'.csv',cells.map(r=>r.map(safe).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
-function validBackup(p){if(!p||p.version!==1||!validDate(p.start)||!plain(p.days)||!plain(p.metrics)||!plain(p.goals)||p.settings!==undefined&&(!plain(p.settings)||p.settings.intensity!==undefined&&!Object.hasOwn(MODES,p.settings.intensity)||p.settings.waterTarget!==undefined&&(!finiteEntry(p.settings.waterTarget)||Number(p.settings.waterTarget)<=0||Number(p.settings.waterTarget)>128)))return false;if(p.medications!==undefined&&(!plain(p.medications)||Object.entries(p.medications).some(([d,r])=>!validDate(d)||!plain(r)||Object.keys(r).some(k=>!['metformin','trt'].includes(k))||Object.values(r).some(v=>typeof v!=='boolean'))))return false;if(p.nutrition!==undefined&&(!plain(p.nutrition)||Object.entries(p.nutrition).some(([d,r])=>!validDate(d)||!plain(r)||Object.keys(r).some(k=>!['creatine','protein'].includes(k))||Object.values(r).some(v=>v!==''&&!finiteEntry(v)))))return false;if(p.hydration!==undefined&&(!plain(p.hydration)||Object.entries(p.hydration).some(([d,rows])=>!validDate(d)||!Array.isArray(rows)||rows.some(x=>!plain(x)||!finiteEntry(x.oz)||Number(x.oz)<=0||Number(x.oz)>256||typeof x.at!=='string'||!Number.isFinite(Date.parse(x.at))))))return false;if(p.clothing!==undefined&&(!plain(p.clothing)||Object.entries(p.clothing).some(([m,r])=>!plain(r)||!validDate(r.date)||month(r.date)!==m||Object.values(r).some(v=>typeof v!=='string'))))return false;for(const [d,b] of Object.entries(p.days)){if(!validDate(d)||!plain(b)||!plain(b.sessions)||b.override&&!Object.hasOwn(TYPES,b.override))return false;for(const [t,s] of Object.entries(b.sessions)){if(!Object.hasOwn(TYPES,t)||!plain(s)||s.exercises&&!plain(s.exercises)||s.mob&&!plain(s.mob)||s.saunaRounds!==undefined&&(!Array.isArray(s.saunaRounds)||s.saunaRounds.length>50||s.saunaRounds.some(r=>!plain(r)||Object.keys(r).some(k=>!['minutes','start','temperature','cooldown'].includes(k))||Object.entries(r).some(([k,v])=>v!==''&&(k==='start'?!/^([01]\d|2[0-3]):[0-5]\d$/.test(v):!finiteEntry(v)))))||s.ratings!==undefined&&(!plain(s.ratings)||Object.entries(s.ratings).some(([id,r])=>!TYPES[t].ex?.some(x=>x.id===id)||!validRating(r))))return false;for(const rows of Object.values(s.exercises||{}))if(!Array.isArray(rows)||rows.length>12||rows.some(r=>!plain(r)||r.assistMethod!==undefined&&!Object.hasOwn(PULL_METHODS,r.assistMethod)||r.band!==undefined&&r.band!==''&&!Object.hasOwn(BANDS,r.band)||r.bandNote!==undefined&&typeof r.bandNote!=='string'))return false}}for(const [d,m] of Object.entries(p.metrics)){if(!validDate(d)||!plain(m)||Object.values(m).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}for(const [m,g] of Object.entries(p.goals)){if(!/^\d{4}-\d{2}$/.test(m)||!plain(g)||Object.values(g).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}return true}
+function validBackup(p){if(!p||p.version!==1||!validDate(p.start)||!plain(p.days)||!plain(p.metrics)||!plain(p.goals)||p.settings!==undefined&&(!plain(p.settings)||p.settings.intensity!==undefined&&!Object.hasOwn(MODES,p.settings.intensity)||p.settings.waterTarget!==undefined&&(!finiteEntry(p.settings.waterTarget)||Number(p.settings.waterTarget)<=0||Number(p.settings.waterTarget)>128)))return false;if(p.medDetails!==undefined&&(!plain(p.medDetails)||Object.entries(p.medDetails).some(([d,r])=>!validDate(d)||!plain(r)||Object.entries(r).some(([k,x])=>!['metformin','trt'].includes(k)||!plain(x)||Object.entries(x).some(([f,v])=>!['dose','time','notes'].includes(f)||typeof v!=='string'||(f==='time'&&v!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)))))))return false;if(p.medications!==undefined&&(!plain(p.medications)||Object.entries(p.medications).some(([d,r])=>!validDate(d)||!plain(r)||Object.keys(r).some(k=>!['metformin','trt'].includes(k))||Object.values(r).some(v=>typeof v!=='boolean'))))return false;if(p.nutrition!==undefined&&(!plain(p.nutrition)||Object.entries(p.nutrition).some(([d,r])=>!validDate(d)||!plain(r)||Object.keys(r).some(k=>!['creatine','protein'].includes(k))||Object.values(r).some(v=>v!==''&&!finiteEntry(v)))))return false;if(p.hydration!==undefined&&(!plain(p.hydration)||Object.entries(p.hydration).some(([d,rows])=>!validDate(d)||!Array.isArray(rows)||rows.some(x=>!plain(x)||!finiteEntry(x.oz)||Number(x.oz)<=0||Number(x.oz)>256||typeof x.at!=='string'||!Number.isFinite(Date.parse(x.at))))))return false;if(p.clothing!==undefined&&(!plain(p.clothing)||Object.entries(p.clothing).some(([m,r])=>!plain(r)||!validDate(r.date)||month(r.date)!==m||Object.values(r).some(v=>typeof v!=='string'))))return false;for(const [d,b] of Object.entries(p.days)){if(!validDate(d)||!plain(b)||!plain(b.sessions)||b.override&&!Object.hasOwn(TYPES,b.override))return false;for(const [t,s] of Object.entries(b.sessions)){if(!Object.hasOwn(TYPES,t)||!plain(s)||s.exercises&&!plain(s.exercises)||s.mob&&!plain(s.mob)||s.saunaRounds!==undefined&&(!Array.isArray(s.saunaRounds)||s.saunaRounds.length>50||s.saunaRounds.some(r=>!plain(r)||Object.keys(r).some(k=>!['minutes','start','temperature','cooldown'].includes(k))||Object.entries(r).some(([k,v])=>v!==''&&(k==='start'?!/^([01]\d|2[0-3]):[0-5]\d$/.test(v):!finiteEntry(v)))))||s.ratings!==undefined&&(!plain(s.ratings)||Object.entries(s.ratings).some(([id,r])=>!TYPES[t].ex?.some(x=>x.id===id)||!validRating(r))))return false;for(const rows of Object.values(s.exercises||{}))if(!Array.isArray(rows)||rows.length>12||rows.some(r=>!plain(r)||r.assistMethod!==undefined&&!Object.hasOwn(PULL_METHODS,r.assistMethod)||r.band!==undefined&&r.band!==''&&!Object.hasOwn(BANDS,r.band)||r.bandNote!==undefined&&typeof r.bandNote!=='string'))return false}}for(const [d,m] of Object.entries(p.metrics)){if(!validDate(d)||!plain(m)||Object.values(m).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}for(const [m,g] of Object.entries(p.goals)){if(!/^\d{4}-\d{2}$/.test(m)||!plain(g)||Object.values(g).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}return true}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)}
 $('#importFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;try{const p=JSON.parse(await f.text());if(!validBackup(p))throw Error('Invalid backup');if(!confirm('Replace this device’s current training log with this backup? Export your current data first if needed.'))return;state=p;save(false);render();toast('Backup restored.')}catch{toast('Could not import: choose a valid CONQUER backup.')}});
 render();
