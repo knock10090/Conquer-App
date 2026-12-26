@@ -16,7 +16,7 @@ Training data and measurements stay in browser local storage. The package starts
 The service worker caches static assets for offline use after a successful first load. All data is local, and clearing browser/app data may erase logs.
 
 ## Updating a live Conquer installation
-Before changing the repo, export a JSON backup from Program. Replace the existing app files (and add the new icon files). Keep the same GitHub Pages address, and your existing workouts should remain available because the data key has not changed. Refresh once Pages republishes; service worker v4 updates the cache. iOS may retain the original home-screen icon, so if it still shows the old C, add the app to your Home Screen again after making a backup. Do not clear your browser/app data to update.
+Before changing the repo, export a JSON backup from Program. Replace the existing app files (and add the new icon files). Keep the same GitHub Pages address, and your existing workouts should remain available because the data key has not changed. Refresh once Pages republishes; service worker v5 updates the cache. iOS may retain the original home-screen icon, so if it still shows the old C, add the app to your Home Screen again after making a backup. Do not clear your browser/app data to update.
 
 ## Difficulty and progression
 Each strength exercise has a 1–5 difficulty rating. Rate after completing and logging working sets. The previous session's working target is shown before the next session's sets; a new recommendation appears after rating your current exercise. Under Program > Program settings choose Easy, Medium, Hard or Insane. Mode changes the progression pace, not the need for good form and recovery. Suggestions are optional; they do not automatically change your log. The app uses completed, rated sets, increases reps/time before load, and requires two successful easy sessions at the same load before suggesting a small load increase. High difficulty means hold or reduce effort, regardless of mode. Use the same exercise variation/equipment for comparable results. No training to failure or maximal lifting required.
@@ -34,3 +34,8 @@ Background: ACSM 2026 resistance training guidelines (https://acsm.org/resistanc
 - Check Sauna selected in Training to reveal session duration, optional start time, optional temperature in Fahrenheit, and optional cool-down time. Add or remove individual sessions; daily and weekly minutes update from actual duration entries. Unchecking sauna hides the rounds without deleting them; older yes/no logs still work.
 - Stats shows monthly nutrition averages for logged days, sauna days, rounds, and actual logged time. JSON and CSV exports include the new records.
 - No fixed heat-exposure protocol is prescribed; sauna time, tolerance, and medical considerations vary. See Cleveland Clinic's sauna safety guidance: https://health.clevelandclinic.org/sauna-benefits.
+
+## New in 1.4
+- Removed the repeated preparation header before the program starts. The regular week and phase appear on or after the start date.
+- Workout type dropdown fills its card width on both mobile and desktop.
+- Daily Metformin taken and Sunday TRT taken checkboxes record actual user-entered medication status on the selected date. They are independent of workout completion and are never checked automatically. Stats and exports include the log. These checkboxes do not give dosage or missed-dose advice.
