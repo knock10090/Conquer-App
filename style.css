@@ -28,3 +28,52 @@
 .mode-card span{display:block;font-size:13px;line-height:1.35;color:#b1b5b6}
 .mode-card.chosen{border:2px solid #cfd3d5;background:#343738;padding:11px}
 @media(max-width:760px){.rating-options{gap:6px}.rating-panel{padding:11px 10px}.coach-tip strong{font-size:16px}.mode-card{padding:10px}.mode-card.chosen{padding:9px}.mode-card span{font-size:12px}}
+/* Conquer 1.2 · check-ins, bands and hydration */
+.water-nav{display:inline-block;color:#68b9ff!important}
+.bottom-nav button[data-tab=hydration] span{font-size:20px;line-height:1.3}
+.weigh-form,.water-custom{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.weigh-done{color:var(--green)!important;border-color:#679b73!important}
+.monthly-due{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;margin-top:14px;border-top:1px solid var(--line)}
+.calendar-weigh{font-size:10px;font-weight:750;line-height:1.1;color:#d1d4d5;white-space:normal}
+.calendar-weigh.weigh-done{color:var(--green)}
+.clothing-history,.pull-history{margin-top:7px}
+.band-dot{display:inline-block;width:12px;height:12px;border:1px solid #a0a2a5;border-radius:50%;margin:0 5px 0 0;vertical-align:baseline;flex-shrink:0}
+.pullup-set{background:#181a1b;border:1px solid #3b3e40;border-radius:9px;padding:11px}
+.pullup-setline{display:grid;grid-template-columns:54px minmax(0,1fr) 30px;align-items:end;gap:8px}
+.pullup-setline .set-label{padding-bottom:12px}
+.pullup-setline .check{justify-self:center;margin-bottom:8px}
+.assist-grid{margin-top:9px}
+.pull-extra{grid-column:1/-1}
+.water-card{border-color:#344a5c;background:linear-gradient(145deg,#1c2229 0%,#181b20 100%)}
+.water-tag{border-color:#527ba1;color:#a5d6ff}
+.water-meter-layout{display:flex;align-items:center;gap:24px;padding:8px 0 18px}
+.water-tank{width:94px;height:184px;border:2px solid #74b6e6;border-radius:21px 21px 28px 28px;position:relative;overflow:hidden;background:#111921;isolation:isolate;flex-shrink:0;box-shadow:inset 0 0 16px #0005}
+.water-fill{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(180deg,#68bfff,#217cce 62%,#1358ae);transition:height .3s ease;min-height:0}
+.water-fill:before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:#aee3ff;opacity:.75}
+.water-marks{position:absolute;inset:24% 5px;display:flex;flex-direction:column;justify-content:space-between;z-index:1}
+.water-marks span{height:1px;background:#dcefff66}
+.water-tank-label{position:absolute;inset:0;display:grid;place-items:center;font-size:23px;font-weight:900;color:#fff;text-shadow:0 1px 7px #05203e}
+.water-readout{flex:1;min-width:0}
+.water-number{font-size:43px;font-weight:900;line-height:1.15;color:#b8e0ff;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.water-number small{font-size:15px;letter-spacing:0}
+.water-progress{height:9px;border-radius:9px;background:#313943;overflow:hidden;margin-top:12px}
+.water-progress div{height:100%;background:#51a7f3;border-radius:9px;transition:width .3s}
+.water-quick{padding-top:14px;border-top:1px solid #394959}
+.water-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:9px 0 14px}
+.water-btn{border-color:#4c789d;background:#21394f;color:#b8e3ff}
+.water-btn:hover{background:#2e5070}
+.water-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.water-day{border:1px solid #414950;background:#1c2024;border-radius:8px;min-width:0;display:flex;align-items:center;flex-direction:column;gap:4px;padding:7px 2px;color:#cddce8;font-size:12px}
+.water-day strong{font-size:14px;font-variant-numeric:tabular-nums}
+.water-day small{font-size:10px;color:#889baa}
+.selected-water{border-color:#76bdfa;background:#23394c}
+.mini-water{width:24px;height:56px;position:relative;overflow:hidden;background:#292f36;border:1px solid #465767;border-radius:5px}
+.mini-water div{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(#6ec4ff,#2380c8)}
+@media(max-width:760px){
+.bottom-nav button{font-size:10px;min-height:52px;padding:5px 0}
+.water-meter-layout{gap:17px}.water-tank{width:84px;height:161px}.water-number{font-size:36px}.water-week{gap:4px}
+.calendar-weigh{font-size:9px}
+.pull-stats .stat{padding:10px 6px}.pull-stats .stat strong{font-size:20px}
+.calendar-grid .datecell{min-height:66px}
+}
+@media(max-width:365px){.water-meter-layout{gap:12px}.water-number{font-size:31px}.water-tank{width:72px;height:144px}.water-buttons{gap:5px}.water-btn{padding:9px 6px}}

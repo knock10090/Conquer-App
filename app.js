@@ -15,16 +15,16 @@ const fmt=(s,opts={weekday:'long',month:'long',day:'numeric'})=>parse(s).toLocal
 const monthTitle=s=>fmt(s+'-01',{month:'long',year:'numeric'});
 const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(parse(s))&&key(parse(s))===s;
 const dateTime=new Date();
-const defaultState=()=>({version:1,start:'2026-12-28',days:{},metrics:{},goals:{},settings:{intensity:'medium'}});
+const defaultState=()=>({version:1,start:'2026-12-28',days:{},metrics:{},goals:{},hydration:{},clothing:{},settings:{intensity:'medium',waterTarget:128}});
 let state=defaultState(),storageOK=true;
 try{const saved=localStorage.getItem(KEY);if(saved){const p=JSON.parse(saved);if(p.version===1&&p.days&&p.metrics&&p.goals&&validDate(p.start))state=p;}}catch{storageOK=false}
 function save(silent=true){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;return true}catch{storageOK=false;if(!silent)toast('Could not save on this device. Export a backup now.');return false}}
 let toastTimer;
 function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2400)}
-let tab='training',selected=today(),calMonth=month(selected),progressMonth=month(selected);
+let tab='training',selected=today(),calMonth=month(selected),progressMonth=month(selected),waterDate=today();
 const e=(id,name,sets,target,unit='Reps',weight='Weight (lb)')=>({id,name,sets,target,unit,weight});
-const A=[e('squat','Goblet or barbell squat',3,'8 reps'),e('bench','Bench press',3,'8–10 reps'),e('pulldown','Lat pulldown',3,'10 reps'),e('rdl','Romanian deadlift',3,'10 reps'),e('pullup','Assisted pull-ups',3,'5 reps','Reps','Assist (lb)'),e('carry','Farmer’s carry',3,'40 sec','Seconds','Weight (lb)'),e('plank','Plank',3,'30 sec','Seconds','Added (lb)')];
-const B=[e('deadlift','Trap bar or conventional deadlift',3,'5 reps'),e('shoulder','Dumbbell shoulder press',3,'10 reps'),e('row','Seated cable row',3,'10 reps'),e('split','Bulgarian split squat',3,'8 reps / side','Reps / side','Weight (lb)'),e('pullup','Assisted pull-ups',3,'5 reps','Reps','Assist (lb)'),e('curl','Dumbbell curls',2,'12 reps'),e('kneeraise','Hanging knee raises',3,'10 reps','Reps','Added (lb)')];
+const A=[e('squat','Goblet or barbell squat',3,'8 reps'),e('bench','Bench press',3,'8–10 reps'),e('pulldown','Lat pulldown',3,'10 reps'),e('rdl','Romanian deadlift',3,'10 reps'),e('pullup','Pull-ups (strict / assisted)',3,'5 reps','Reps','Assist (lb)'),e('carry','Farmer’s carry',3,'40 sec','Seconds','Weight (lb)'),e('plank','Plank',3,'30 sec','Seconds','Added (lb)')];
+const B=[e('deadlift','Trap bar or conventional deadlift',3,'5 reps'),e('shoulder','Dumbbell shoulder press',3,'10 reps'),e('row','Seated cable row',3,'10 reps'),e('split','Bulgarian split squat',3,'8 reps / side','Reps / side','Weight (lb)'),e('pullup','Pull-ups (strict / assisted)',3,'5 reps','Reps','Assist (lb)'),e('curl','Dumbbell curls',2,'12 reps'),e('kneeraise','Hanging knee raises',3,'10 reps','Reps','Added (lb)')];
 const MOB=[
 ['catcow','Cat–cow','8–10 slow reps','Move gently through spinal flexion and extension.'],
 ['openbook','Open-book rotation','6 / side','Side-lying, rotate upper back; keep knees stacked.'],
@@ -63,7 +63,7 @@ function monthDates(m){const first=m+'-01';const start=monday(first);return Arra
 function checkedSessions(filter=''){return Object.keys(state.days).filter(d=>d.startsWith(filter)&&complete(d)).sort()}
 function hasData(d){const x=existing(d);return !!(x.complete||x.notes||Object.values(x.ratings||{}).some(validRating)||x.minutes||x.distance||x.rpe||x.sauna||x.mob&&Object.values(x.mob).some(Boolean)||x.exercises&&Object.values(x.exercises).some(rows=>Array.isArray(rows)&&rows.some(s=>s.done||s.reps!==''&&s.reps!=null||s.weight!==''&&s.weight!=null)))}
 function phase(d){const n=weekN(d)+1;if(diff(d,state.start)<0)return 'Preparation';return n<=4?'Foundation':n<=8?'Strength & conditioning':n<=12?'Athletic development':n<=18?'Refinement':'Maintain & build'}
-function previous(d,id){const ds=Object.keys(state.days).filter(x=>x<d).sort().reverse();for(const date of ds){for(const ss of Object.values(state.days[date]?.sessions||{})){const list=ss.exercises?.[id];if(Array.isArray(list)){let sets=list.filter(s=>s.weight!==''&&s.weight!=null||s.reps!==''&&s.reps!=null);if(sets.length)return fmt(date,{month:'short',day:'numeric'})+': '+sets.map(s=>[s.weight!==''&&s.weight!=null?s.weight+' lb':null,s.reps!==''&&s.reps!=null?s.reps:null].filter(v=>v!=null).join(' × ')).join(', ');}}}return ''}
+function previous(d,id){const ds=Object.keys(state.days).filter(x=>x<d).sort().reverse();for(const date of ds){for(const ss of Object.values(state.days[date]?.sessions||{})){const list=ss.exercises?.[id];if(Array.isArray(list)){let sets=list.filter(s=>s.weight!==''&&s.weight!=null||s.reps!==''&&s.reps!=null);if(sets.length&&id==='pullup')return fmt(date,{month:'short',day:'numeric'})+': '+sets.map(r=>(r.reps??'—')+' reps · '+pullLabel(r)).join(', ');if(sets.length)return fmt(date,{month:'short',day:'numeric'})+': '+sets.map(s=>[s.weight!==''&&s.weight!=null?s.weight+' lb':null,s.reps!==''&&s.reps!=null?s.reps:null].filter(v=>v!=null).join(' × ')).join(', ');}}}return ''}
 
 // Use rated, completed working sets only. An unrated or incomplete latest session
 // can never trigger an increase. Log the same exercise variation/equipment consistently.
@@ -102,6 +102,7 @@ function summarizeExercise(rec,ex){
   return {load,reps,all,uniform:loads.every(x=>x===load),rating:rec.rating,date:rec.date,assist,isBody};
 }
 function nextSuggestion(ex,history,intensity=mode()){
+  if(ex.id==='pullup')return nextPullupSuggestion(ex,history,intensity);
   const m=MODES[intensity]||MODES.medium;
   const last=summarizeExercise(history[0],ex);
   if(!last)return null;
@@ -158,7 +159,7 @@ function nextSuggestion(ex,history,intensity=mode()){
 }
 function suggestionMarkup(ex,rec,heading){
   if(!rec)return '';
-  const load=rec.assist?(rec.load===0?'Body weight (no assistance)':rec.load+' lb assistance'):rec.load===0?(rec.isBody?'Body weight':'No added load / same setup'):rec.load+' lb';
+  const load=rec.assistanceLabel??(rec.assist?(rec.load===0?'Body weight (no assistance)':rec.load+' lb assistance'):rec.load===0?(rec.isBody?'Body weight':'No added load / same setup'):rec.load+' lb');
   const effort=rec.reps+(rec.seconds?' sec':ex.unit==='Reps / side'?' reps / side':' reps');
   const glyph=rec.kind==='increase'?'↗':rec.kind==='reduce'?'↘':'→';
   return '<div class="coach-tip '+rec.kind+'"><div class="coach-head"><span>'+h(heading)+'</span><span class="coach-mode">'+h(MODES[mode()].label)+'</span></div><strong>'+glyph+' '+h(load)+' × '+h(effort)+'</strong><div class="coach-meta">Per working set · Based on '+h(fmt(rec.date,{month:'short',day:'numeric'}))+(validRating(rec.rating)?' · Difficulty '+rec.rating+'/5':' · Unrated')+'</div><p>'+h(rec.reason)+'</p></div>';
@@ -172,6 +173,133 @@ function ratingMarkup(d,ex){
 }
 function suggestionSettings(){
  return '<div class="settings-row"><h3>Progression intensity</h3><p class="small muted">Suggestions use your most recent completed sets and 1–5 difficulty rating. They never require a max attempt.</p><div class="mode-grid" role="group" aria-label="Progression intensity">'+Object.entries(MODES).map(([id,m])=>'<button type="button" class="mode-card '+(id===mode()?'chosen':'')+'" aria-pressed="'+(id===mode())+'" data-action="set-intensity" data-value="'+id+'"><strong>'+h(m.label)+(id===mode()?' ✓':'')+'</strong><span>'+h(m.description)+'</span></button>').join('')+'</div><p class="small muted">All modes recommend easing back when difficulty is 5, hold or scale back at 4, and only suggest small increases after comfortable completed sets. Use the nearest smaller available load and keep 2–3 reps in reserve. Stop if an exercise causes pain. These are optional targets, not instructions to train through fatigue.</p></div>';
+}
+
+
+const PULL_METHODS={strict:'Strict (unassisted)',band:'Band-assisted',machine:'Machine-assisted',other:'Other assisted'};
+const BANDS={yellow:['Yellow','#ecd35f'],red:['Red','#e36565'],black:['Black','#111111'],purple:['Purple','#b785e5'],green:['Green','#73ce8a'],blue:['Blue','#73adf5'],orange:['Orange','#ea9855'],gray:['Gray','#a2a5a6'],white:['White','#f5f5f5'],pink:['Pink','#ef98c3'],other:['Other / multiple','#93979a']};
+const FITS=['Very tight','Snug','Comfortable','Loose','Very loose'];
+function pullMethod(r){
+ if(Object.hasOwn(PULL_METHODS,r?.assistMethod))return r.assistMethod;
+ return finiteEntry(r?.weight)&&Number(r.weight)>0?'legacy':'unknown';
+}
+function bandLabel(r){
+ if(r?.band==='other'&&r.bandNote)return String(r.bandNote);
+ return BANDS[r?.band]?.[0]||'Unspecified color';
+}
+function bandDot(r){const color=pullMethod(r)==='band'?BANDS[r?.band]?.[1]:null;return color?'<span class="band-dot" style="background:'+color+'" aria-hidden="true"></span>':''}
+function pullLabel(r){
+ const m=pullMethod(r);
+ if(m==='strict')return 'Strict — no assistance';
+ if(m==='band')return bandLabel(r)+' band · assisted';
+ if(m==='machine')return finiteEntry(r.weight)?Number(r.weight)+' lb machine assist':'Machine-assisted';
+ if(m==='other')return finiteEntry(r.weight)&&Number(r.weight)>0?Number(r.weight)+' lb other assistance':'Other assisted';
+ if(m==='legacy')return Number(r.weight)+' lb assisted (legacy)';
+ return 'Assistance not specified';
+}
+function pullSetup(r){const m=pullMethod(r);return m==='band'?'band:'+String(r.band||'')+':'+String(r.bandNote||''):m==='machine'||m==='legacy'?m+':'+(finiteEntry(r.weight)?Number(r.weight):''):m}
+function pullSummary(rec,ex){
+ if(!rec)return null;
+ const rows=rec.rows.filter(r=>r.done&&finiteEntry(r.reps)&&Number(r.reps)>0);
+ if(!rows.length)return null;
+ const first=rows[0],method=pullMethod(first),reps=Math.floor(Math.min(...rows.map(r=>Number(r.reps))));
+ const uniform=rows.every(r=>pullSetup(r)===pullSetup(first)),all=rows.length>=(weekN(rec.date)<2?Math.min(ex.sets,2):ex.sets)&&rows.length===rec.rows.length&&rec.rows.every(r=>r.done);
+ const identified=method!=='unknown'&&(method!=='band'||Object.hasOwn(BANDS,first.band)&&(first.band!=='other'||String(first.bandNote||'').trim()))&&(method!=='machine'||finiteEntry(first.weight));
+ return {first,method,reps,all,uniform,identified,rating:rec.rating,date:rec.date};
+}
+function nextPullupSuggestion(ex,history,intensity=mode()){
+ const m=MODES[intensity]||MODES.medium,last=pullSummary(history[0],ex);if(!last)return null;
+ const previous=pullSummary(history[1],ex),{low,high}=targetRange(ex),rating=last.rating;
+ let reps=last.reps,kind='hold',assistanceLabel=last.uniform?pullLabel(last.first):'Same assistance setup(s)',reason='Keep the same assistance and repeat controlled reps.';
+ const numeric=last.method==='machine'||last.method==='legacy';let load=finiteEntry(last.first.weight)?Number(last.first.weight):0;
+ if(rating===5){
+   kind='reduce';reps=Math.max(1,Math.min(low,last.reps)-1);
+   if(numeric&&load>0){load=Math.ceil((load+Math.max(1,load*.05))*2)/2;assistanceLabel=load+' lb assistance'}else assistanceLabel=last.method==='band'?'Use more band assistance':last.method==='strict'?'Use assistance if needed':'More assistance if needed';
+   reason='Last sets were too hard. Use easier assistance or fewer reps; stop if form breaks.';
+ }else if(rating===4){reps=Math.max(1,Math.min(low,last.reps));reason='Keep or increase assistance as needed. Do not force extra reps.'}
+ else if(!validRating(rating)||!last.all||!last.uniform||!last.identified){
+   reason=!validRating(rating)?'Rate the previous sets to unlock progression.':!last.identified?'Record the assistance method and band color or machine weight first.':!last.uniform?'Different assistance setups were used. Repeat comparable sets before progressing.':'Log and complete all working sets before progressing.';
+   reps=Math.max(1,Math.min(last.reps,high));
+ }else if(rating===3||rating>m.minRating){reps=Math.max(1,Math.min(last.reps,high+1));reason='Repeat until it feels easier with consistent form.'}
+ else{
+   const ready=previous?.all&&previous.uniform&&previous.identified&&validRating(previous.rating)&&previous.rating<=2&&previous.reps>=high+1&&last.reps>=high+1&&pullSetup(previous.first)===pullSetup(last.first)&&weekN(last.date)>=2;
+   const inc=Math.floor(load*m.fraction*2)/2;
+   if(numeric&&ready&&inc>=.5&&load>0){load=Math.max(0,load-inc);assistanceLabel=load+' lb assistance';reps=low;kind='increase';reason='Two comfortable sessions at the same assistance. Slightly reduce assistance only if the increment is available.'}
+   else if(last.method==='band'&&ready){reps=low;kind='increase';assistanceLabel='Same band or slightly less assistance';reason='Two comfortable sessions at the same band. You may try a slightly lighter-assistance band from the same brand if ready; band colors are not standardized.'}
+   else{
+     const step=(intensity==='insane'||intensity==='hard'&&rating===1)?m.repStep:1;
+     reps=Math.min(Math.max(high+2,last.reps),last.reps+step);
+     if(reps>last.reps){kind='increase';reason='Keep the same assistance and add controlled reps only if comfortable.'}
+   }
+ }
+ return {load,reps,kind,reason,rating,date:last.date,seconds:false,assist:true,assistanceLabel};
+}
+function pullupRow(r,i,meta){
+ const method=pullMethod(r),selection=Object.hasOwn(PULL_METHODS,r.assistMethod)?r.assistMethod:'';
+ let detail='';
+ if(method==='band'){
+   detail='<label class="field-wrap pull-band"><span class="field-label">Band color '+bandDot(r)+'</span><select data-field="pull-band" '+meta+' aria-label="Pull-up band color, set '+(i+1)+'"><option value="">Select color</option>'+Object.entries(BANDS).map(([k,v])=>'<option value="'+k+'" '+(r.band===k?'selected':'')+'>'+h(v[0])+'</option>').join('')+'</select></label>';
+   if(r.band==='other')detail+='<label class="field-wrap pull-extra"><span class="field-label">Band description (optional)</span>'+input('text','pull-bandnote',r.bandNote,'Color / combined bands',meta+' maxlength="80"')+'</label>';
+ }else if(method==='machine'||method==='other'||method==='legacy'){
+   detail='<label class="field-wrap"><span class="field-label">Assistance (lb)'+(method==='other'?' · optional':'')+'</span>'+num('weight',r.weight,'—',meta+' aria-label="Pull-up assistance, set '+(i+1)+'"')+'</label>';
+ }
+ return '<div class="pullup-set"><div class="pullup-setline"><span class="set-label">Set '+(i+1)+'</span><label class="field-wrap"><span class="field-label">Reps</span>'+num('reps',r.reps,'—',meta+' aria-label="Pull-ups set '+(i+1)+' reps"')+'</label>'+check('setdone',r.done,'Complete pull-up set '+(i+1),meta)+'</div><div class="form-grid assist-grid"><label class="field-wrap"><span class="field-label">Pull-up type</span><select data-field="pull-method" '+meta+' aria-label="Pull-up type, set '+(i+1)+'"><option value="">'+(method==='legacy'?'Legacy assisted (lb)':'Choose type')+'</option>'+Object.entries(PULL_METHODS).map(([k,v])=>'<option value="'+k+'" '+(selection===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+detail+'</div></div>';
+}
+function pullupStats(m){
+ const entries=[];
+ for(const d of Object.keys(state.days).filter(x=>x.startsWith(m)).sort().reverse()){
+   for(const [t,s] of Object.entries(state.days[d].sessions||{})){
+     for(const [i,r] of (s.exercises?.pullup||[]).entries())if(r.done&&finiteEntry(r.reps)&&Number(r.reps)>0)entries.push({...r,date:d,i,method:pullMethod(r)});
+   }
+ }
+ const strict=entries.filter(r=>r.method==='strict'),assisted=entries.filter(r=>['band','machine','other','legacy'].includes(r.method)),unknown=entries.filter(r=>r.method==='unknown');
+ const best=strict.length?Math.max(...strict.map(r=>Number(r.reps))):null;
+ const bestAssisted=assisted.length?assisted.reduce((a,b)=>Number(a.reps)>=Number(b.reps)?a:b):null;
+ const total=rows=>rows.reduce((n,r)=>n+Number(r.reps),0);
+ return section('Pull-up progress · '+h(monthTitle(m)),'<div class="stats performance-stats pull-stats">'+stat('BEST STRICT SET',best??'—','Unassisted reps')+stat('STRICT REPS',total(strict),'Completed sets')+stat('ASSISTED REPS',total(assisted),'Completed sets')+'</div>'+(bestAssisted?'<div class="benchmark-row"><div><span>Best assisted set this month</span><strong>'+bandDot(bestAssisted)+h(pullLabel(bestAssisted))+'</strong></div><div class="right"><strong>'+h(bestAssisted.reps)+' reps</strong></div></div>':'')+'<p class="small muted">Only sets explicitly marked strict count toward unassisted pull-up progress. Assisted reps are tracked separately.'+(unknown.length?' '+unknown.length+' older set(s) are unclassified; edit their pull-up type in Training.':'')+'</p>'+(entries.length?entries.slice(0,15).map(r=>'<button class="history-row pull-history" data-action="goto" data-value="'+r.date+'"><div><strong>'+bandDot(r)+h(pullLabel(r))+'</strong><small>'+h(fmt(r.date,{month:'short',day:'numeric'}))+' · Set '+(r.i+1)+'</small></div><strong>'+h(r.reps)+' reps</strong></button>').join(''):'<div class="empty">No completed pull-up sets logged this month.</div>'));
+}
+function bestStrictRecorded(m){
+ const manual=metricRecords(m).filter(d=>finiteEntry(state.metrics[d]?.pullups)).map(d=>Number(state.metrics[d].pullups));
+ const sets=Object.keys(state.days).filter(d=>d.startsWith(m)).flatMap(d=>Object.values(state.days[d].sessions||{}).flatMap(s=>(s.exercises?.pullup||[]).filter(r=>r.done&&pullMethod(r)==='strict'&&finiteEntry(r.reps)).map(r=>Number(r.reps))));
+ const all=manual.concat(sets);return all.length?Math.max(...all):null;
+}
+function isMonday(d){return parse(d).getDay()===1}
+function firstMonthlyMonday(m){
+ const first=m+'-01',offset=(8-parse(first).getDay())%7;let d=add(first,offset);
+ if(month(state.start)===m&&d<state.start){d=add(monday(state.start),isMonday(state.start)?0:7);if(month(d)!==m)d=state.start}
+ return d;
+}
+function weightOn(d){const v=state.metrics[d]?.weight;return finiteEntry(v)&&Number(v)>0?Number(v):null}
+function weighInCard(d){
+ if(!isMonday(d))return '';
+ const value=weightOn(d),clothesDue=d===firstMonthlyMonday(month(d));
+ return '<section class="card weigh-card"><div class="card-title"><h2>Monday weigh-in</h2><span class="tag '+(value!==null?'weigh-done':'')+'">'+(value!==null?'✓ Recorded':'Weekly check-in')+'</span></div><p class="small muted">Record your morning weight under similar conditions each week.</p><div class="weigh-form"><label class="field-wrap"><span class="field-label">Body weight (lb)</span><input type="number" id="mondayWeight" value="'+h(value??'')+'" min="1" step="0.1" placeholder="Enter weight" inputmode="decimal"></label>'+btn('Save weigh-in','save-weighin','primary')+'</div>'+(clothesDue?'<div class="monthly-due"><div><strong>Monthly clothing fitment</strong><div class="small muted">'+(state.clothing?.[month(d)]?'✓ Recorded this month':'Check how the same clothing fits.')+'</div></div>'+btn('Open','goto-clothing','ghost')+'</div>':'')+'</section>';
+}
+function mondayHistory(){
+ const ds=metricRecords().filter(d=>isMonday(d)&&weightOn(d)!==null).reverse().slice(0,10);
+ return section('Monday weigh-ins',ds.length?ds.map(d=>'<button class="history-row" data-action="goto" data-value="'+d+'"><span>'+h(fmt(d,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))+'</span><strong>'+weightOn(d)+' lb</strong></button>').join(''):'<div class="empty">Your weekly Monday weight will appear here.</div>');
+}
+function fitSelect(id,value,label){return '<label class="field-wrap"><span class="field-label">'+label+'</span><select id="'+id+'"><option value="">Select fit</option>'+FITS.map(f=>'<option value="'+h(f)+'" '+(value===f?'selected':'')+'>'+h(f)+'</option>').join('')+'</select></label>'}
+function clothingCard(m){
+ const r=state.clothing?.[m]||{},current=month(selected)===m?selected:month(today())===m?today():firstMonthlyMonday(m);
+ const lastDay=moveMonth(m,1)+'-01',history=Object.keys(state.clothing||{}).sort().reverse().slice(0,12);
+ const row=(id,label,value,ph)=>'<label class="field-wrap"><span class="field-label">'+label+'</span><input type="text" id="'+id+'" value="'+h(value||'')+'" placeholder="'+ph+'" maxlength="80"></label>';
+ const list=history.length?'<h3 class="section-gap">Fitment history</h3>'+history.map(k=>{const x=state.clothing[k];return '<button class="history-row clothing-history" data-action="open-clothing-month" data-value="'+k+'"><div><strong>'+h(monthTitle(k))+'</strong><small>'+h([x.pantsSize,x.pantsFit,x.shirtSize,x.shirtFit].filter(Boolean).join(' · ')||'Notes saved')+'</small></div><span class="muted">Edit</span></button>'}).join(''):'';
+ return '<section class="card" id="clothingCard"><div class="card-title"><h2>Monthly clothing fitment</h2><span class="tag">'+h(monthTitle(m))+'</span></div><p class="small muted">Try the same pair of pants and shirt each month. Fit matters more than the size on the label.</p><label class="field-wrap"><span class="field-label">Check-in date</span><input type="date" id="clothingDate" min="'+m+'-01" max="'+add(lastDay,-1)+'" value="'+h(r.date||current)+'"></label><div class="form-grid section-gap">'+row('pantsSize','Pants size',r.pantsSize,'Waist / inseam')+fitSelect('pantsFit',r.pantsFit,'Pants fit')+row('shirtSize','Shirt size',r.shirtSize,'Size')+fitSelect('shirtFit',r.shirtFit,'Shirt fit')+row('beltNotch','Belt notch (optional)',r.beltNotch,'Notch or change')+'</div><label class="field-wrap section-gap"><span class="field-label">Fitment notes</span><textarea id="clothingNotes" maxlength="500" placeholder="Waist, chest, sleeves, shoulders…">'+h(r.notes||'')+'</textarea></label>'+btn('Save clothing check-in','save-clothing','primary full section-gap')+(r.date?'<p class="small success-text">✓ Recorded '+h(fmt(r.date,{month:'short',day:'numeric'}))+'</p>':'')+list+'</section>';
+}
+function waterTarget(){const t=state.settings?.waterTarget;return finiteEntry(t)&&Number(t)>0&&Number(t)<=128?Number(t):128}
+function waterEntries(d){return Array.isArray(state.hydration?.[d])?state.hydration[d]:[]}
+function waterTotal(d){return Math.round(waterEntries(d).reduce((n,x)=>n+(Number(x.oz)||0),0)*10)/10}
+function logWater(d,oz){if(!validDate(d)||d>today()||!Number.isFinite(oz)||oz<.1||oz>256)return false;(state.hydration??={})[d]??=[];state.hydration[d].push({oz:Math.round(oz*10)/10,at:new Date().toISOString()});return true}
+function hydration(){
+ const d=waterDate,entries=waterEntries(d),total=waterTotal(d),target=waterTarget(),pct=Math.min(100,Math.round(total/target*100)),week=Array.from({length:7},(_,i)=>add(d,i-6));
+ return '<div class="page-head"><div><div class="eyebrow">Daily hydration log</div><h1>HYDRATION</h1><p class="subtitle">'+h(fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))+'</p></div><div class="datebar">'+btn('‹','water-prev','ghost')+'<input type="date" id="waterDate" aria-label="Hydration date" max="'+today()+'" value="'+d+'"><button class="btn ghost" data-action="water-next" '+(d>=today()?'disabled':'')+'>›</button>'+btn('Today','water-today','ghost')+'</div></div>'+
+ '<section class="card water-card"><div class="card-title"><h2>Water intake</h2><span class="tag water-tag">'+(target===128?'1 gallon target':target+' fl oz target')+'</span></div><div class="water-meter-layout"><div class="water-tank" role="meter" aria-label="Water intake toward target" aria-valuemin="0" aria-valuemax="'+target+'" aria-valuenow="'+Math.min(total,target)+'"><div class="water-fill" style="height:'+pct+'%"></div><div class="water-marks"><span></span><span></span><span></span></div><div class="water-tank-label">'+pct+'%</div></div><div class="water-readout"><div class="water-number">'+h(total)+' <small>fl oz</small></div><div class="muted">of '+h(target)+' fl oz</div><div class="water-progress"><div style="width:'+pct+'%"></div></div><p class="small muted">'+(total>=target?'Target recorded. No need to force extra water.':h(Math.round((target-total)*10)/10)+' fl oz below your chosen target.')+'</p></div></div><div class="water-quick"><h3>Log water already consumed</h3><div class="water-buttons">'+[8,12,16,20,24,32].map(n=>btn('+'+n+' oz','water-add','water-btn',String(n))).join('')+'</div><div class="water-custom"><label class="field-wrap"><span class="field-label">Custom amount (fl oz)</span><input type="number" id="waterCustom" min="0.1" max="256" step="0.1" inputmode="decimal" placeholder="Enter amount"></label>'+btn('Add','water-custom','primary')+'</div></div><p class="small muted">Fluid needs vary with activity, health, weather and other food or drinks. Spread your intake through the day, don’t chug or force the goal, and follow any clinician-directed fluid limit. Adjust your target in Program.</p></section>'+
+ section('Recent 7 days','<div class="water-week">'+week.map(x=>{const oz=waterTotal(x);return '<button class="water-day '+(x===d?'selected-water':'')+'" data-action="water-goto" data-value="'+x+'"><span>'+h(fmt(x,{weekday:'short'}))+'</span><div class="mini-water"><div style="height:'+Math.min(100,oz/target*100)+'%"></div></div><strong>'+h(oz)+'</strong><small>oz</small></button>'}).join('')+'</div>')+
+ section('Daily entries',entries.length?'<div class="buttons">'+btn('Undo last','water-undo','ghost')+'</div>'+entries.map((x,i)=>'<div class="benchmark-row"><div><strong>'+h(x.oz)+' fl oz</strong><span>'+h(new Date(x.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))+'</span></div>'+btn('Remove','water-remove','ghost',String(i))+'</div>').join(''):'<div class="empty">No water logged for this date.</div>');
+}
+function hydrationSettings(){
+ return '<div class="settings-row"><h3>Daily hydration target</h3><p class="small muted">Default: one US gallon (128 fl oz). This is an adjustable tracking target, not a medical prescription.</p><div class="weigh-form"><label class="field-wrap"><span class="field-label">Target (fl oz)</span><input type="number" id="waterTarget" min="1" max="128" step="1" inputmode="decimal" value="'+waterTarget()+'"></label>'+btn('Save target','save-water-target','primary')+'</div></div>';
 }
 
 function nav(t){tab=t;render();window.scrollTo({top:0,behavior:'instant'})}
@@ -189,12 +317,12 @@ const d=selected,t=type(d),p=TYPES[t],s=existing(d),w=weeklyDates(d),done=w.filt
 let total=0,doneSets=0;if(p.ex){total=p.ex.reduce((n,x)=>n+rowCount(d,x),0);doneSets=p.ex.reduce((n,x)=>n+setCount(d,x),0)}
 const inStart=diff(d,state.start)>=0;const weekLabel=inStart?'WEEK '+(weekN(d)+1):'PREPARATION';
 return '<div class="page-head"><div><div class="eyebrow">'+weekLabel+' · '+h(phase(d))+'</div><h1>TRAINING LOG</h1><p class="subtitle">'+h(fmt(d,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))+'</p></div>'+datebar()+'</div>'+
-'<div class="stats">'+stat('THIS WEEK',done+'/7','Sessions logged')+stat('BODY WEIGHT',weight?h(weight.value)+' <small style="display:inline;font-size:12px">lb</small>':'—',weight?'Last recorded':'Add a check-in')+stat('PULL-UPS',pull?h(pull.value):'—','Best at last check-in')+'</div>'+
-weekStrip()+
+'<div class="stats">'+stat('THIS WEEK',done+'/7','Sessions logged')+stat('BODY WEIGHT',weight?h(weight.value)+' <small style="display:inline;font-size:12px">lb</small>':'—',weight?'Last recorded':'Add a check-in')+stat('STRICT PULL-UPS',bestStrictRecorded('')??'—','Best recorded strict set/test')+'</div>'+
+weekStrip()+weighInCard(d)+
 '<section class="card"><div class="work-head"><div><div class="eyebrow">'+h(t==='A'||t==='B'?'Strength':t==='mobility'||t==='rest'?'Recovery':'Conditioning')+'</div><h2>'+h(p.name)+'</h2><p class="subtitle">'+h(p.desc)+(p.mins?' · '+p.mins+' min':'')+'</p></div><select id="workoutType" aria-label="Change workout for selected date">'+Object.entries(TYPES).map(([k,v])=>'<option value="'+k+'" '+(k===t?'selected':'')+'>'+h(v.name)+'</option>').join('')+'</select></div>'+
 (t!==planned(d)?'<p class="small muted">Schedule adjusted for this day. '+btn('Use scheduled','reset-type','ghost')+'</p>':'')+
 (p.ex?'<div class="profile-line section-gap"><span class="field-label">Working sets completed</span><span class="tag" id="setProgress">'+doneSets+' / '+total+'</span></div><div class="progress-line"><div class="green" style="width:'+((doneSets/total)*100)+'%"></div></div>'+
-'<p class="small muted">'+(weekN(d)<2?'Start with two working sets; leave 2–3 good reps in reserve.':'Warm up first. Leave 2–3 reps in reserve and progress only when ready.')+' Log actual load and reps; for assisted pull-ups, enter assistance (lower is harder). Dumbbells: log weight per hand.</p>'+p.ex.map(x=>renderExercise(d,x)).join(''):t==='rest'?'<div class="notice section-gap">It’s okay to fully rest. Choose mobility below if you feel up to it.</div>':t==='mobility'?'<p class="small muted">Move gently and stop before pain. No need to force range of motion.</p>':cardioFields(s))+
+'<p class="small muted">'+(weekN(d)<2?'Start with two working sets; leave 2–3 good reps in reserve.':'Warm up first. Leave 2–3 reps in reserve and progress only when ready.')+' Log actual load and reps; for pull-ups, choose strict or the assistance method for each set. Dumbbells: log weight per hand.</p>'+p.ex.map(x=>renderExercise(d,x)).join(''):t==='rest'?'<div class="notice section-gap">It’s okay to fully rest. Choose mobility below if you feel up to it.</div>':t==='mobility'?'<p class="small muted">Move gently and stop before pain. No need to force range of motion.</p>':cardioFields(s))+
 '<div class="section-gap">'+btn(s.complete?'✓ Session complete — undo':'Mark session complete','toggle-complete','full '+(s.complete?'done':'primary'))+'</div>'+
 '</section>'+
 ((t!=='A'&&t!=='B')?mobility(d):'')+
@@ -202,15 +330,15 @@ section('Session notes','<label class="field-label" for="notes">How did it feel?
 '<div class="footer-note">'+(storageOK?'Saved automatically on this device.':'Storage is unavailable. Export a backup from Program.')+' &nbsp;·&nbsp; You can select any date and edit its log.</div>';
 }
 function renderExercise(d,x){let n=rowCount(d,x),arr=existing(d).exercises?.[x.id]||[],finished=setCount(d,x)===n,prev=previous(d,x.id),recommendation=nextSuggestion(x,exerciseHistory(d,x.id));
-return '<div class="exercise '+(finished?'complete':'')+'"><div class="exercise-top">'+check('exercise',finished,'Complete '+x.name,'data-ex="'+x.id+'"')+'<div class="exercise-name"><strong>'+h(x.name)+'</strong><span class="muted">'+n+' × '+h(x.target)+'</span>'+(prev?'<span class="muted">Last: '+h(prev)+'</span>':'')+'</div></div>'+suggestionMarkup(x,recommendation,'Suggested working target')+'<div class="set-table"><div class="set-row set-header"><span>Set</span><span>'+h(x.unit)+'</span><span>'+h(x.weight)+'</span><span>Done</span></div>'+
-Array.from({length:n},(_,i)=>{const r=arr[i]||{};const meta='data-ex="'+x.id+'" data-set="'+i+'"';return '<div class="set-row"><span class="set-label">Set '+(i+1)+'</span>'+num('reps',r.reps,'—',meta+' aria-label="'+h(x.name+' set '+(i+1)+' '+x.unit)+'"')+num('weight',r.weight,'—',meta+' aria-label="'+h(x.name+' set '+(i+1)+' '+x.weight)+'"')+check('setdone',r.done,'Complete '+x.name+' set '+(i+1),meta)+'</div>'}).join('')+
+return '<div class="exercise '+(finished?'complete':'')+'"><div class="exercise-top">'+check('exercise',finished,'Complete '+x.name,'data-ex="'+x.id+'"')+'<div class="exercise-name"><strong>'+h(x.name)+'</strong><span class="muted">'+n+' × '+h(x.target)+'</span>'+(prev?'<span class="muted">Last: '+h(prev)+'</span>':'')+'</div></div>'+suggestionMarkup(x,recommendation,'Suggested working target')+'<div class="set-table">'+(x.id==='pullup'?'':'<div class="set-row set-header"><span>Set</span><span>'+h(x.unit)+'</span><span>'+h(x.weight)+'</span><span>Done</span></div>')+
+Array.from({length:n},(_,i)=>{const r=arr[i]||{};const meta='data-ex="'+x.id+'" data-set="'+i+'"';if(x.id==='pullup')return pullupRow(r,i,meta);return '<div class="set-row"><span class="set-label">Set '+(i+1)+'</span>'+num('reps',r.reps,'—',meta+' aria-label="'+h(x.name+' set '+(i+1)+' '+x.unit)+'"')+num('weight',r.weight,'—',meta+' aria-label="'+h(x.name+' set '+(i+1)+' '+x.weight)+'"')+check('setdone',r.done,'Complete '+x.name+' set '+(i+1),meta)+'</div>'}).join('')+
 '<div class="buttons">'+(n<12?btn('+ Add set','add-set','ghost',x.id):'')+(n>((weekN(d)<2)?Math.min(2,x.sets):x.sets)?btn('Remove last','remove-set','ghost',x.id):'')+'</div></div>'+ratingMarkup(d,x)+'</div>'}
 function cardioFields(s){return '<div class="notice section-gap">Keep a conversational pace. Increase time or intensity gradually, not both at once.</div><div class="form-grid section-gap"><label class="field-wrap"><span class="field-label">Actual minutes</span>'+num('minutes',s.minutes,'30','aria-label="Actual minutes"')+'</label><label class="field-wrap"><span class="field-label">Distance (mi)</span>'+num('distance',s.distance,'Optional','aria-label="Distance in miles"')+'</label><label class="field-wrap"><span class="field-label">Average heart rate (bpm)</span>'+num('hr',s.hr,'Optional','aria-label="Average heart rate"')+'</label><label class="field-wrap"><span class="field-label">Effort (1–10)</span>'+num('rpe',s.rpe,'Optional','max="10" aria-label="Effort 1 to 10"')+'</label></div>'}
 function mobility(d){const s=existing(d),count=MOB.filter(x=>s.mob?.[x[0]]).length;return section('Mobility & stretching <span class="tag">'+count+'/'+MOB.length+'</span>','<p class="small muted">10–15 minutes, easy range of motion. Breathe normally; never push through sharp pain.</p><div class="progress-line"><div class="green" style="width:'+count/MOB.length*100+'%"></div></div>'+MOB.map(([id,n,duration,desc])=>'<label class="routine-row">'+check('mob',s.mob?.[id],'Complete '+n,'data-mob="'+id+'"')+'<span class="description"><div>'+h(n)+'</div><small>'+h(desc)+'</small></span><span class="duration">'+duration+'</span></label>').join('')+'<p class="small muted">For cardio days, do a few before or after the session, or complete the full sequence on your recovery day.</p>')}
 function calendar(){
 const dates=monthDates(calMonth),records=Object.keys(state.days).filter(d=>d.startsWith(calMonth)&&hasData(d)).sort().reverse();
 return '<div class="page-head"><div><div class="eyebrow">Your schedule</div><h1>CALENDAR</h1><p class="subtitle">Tap any day to log or review training.</p></div></div><section class="card"><div class="calendar-head">'+btn('‹','cal-prev','ghost')+'<h2>'+h(monthTitle(calMonth))+'</h2>'+btn('›','cal-next','ghost')+'</div><div class="calendar-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<div class="weekday">'+x+'</div>').join('')+
-dates.map(d=>'<button class="datecell '+(d.startsWith(calMonth)?'':'outside ')+(complete(d)?'complete ':'')+(d===today()?'today-cell':'')+'" data-action="goto" data-value="'+d+'" aria-label="'+h(fmt(d)+' '+TYPES[type(d)].name+(complete(d)?', complete':''))+'"><strong>'+parse(d).getDate()+'</strong><small>'+(complete(d)?'✓ ':'')+h(TYPES[type(d)].short)+'</small></button>').join('')+'</div><div class="profile-line section-gap"><span class="small muted">'+checkedSessions(calMonth).length+' sessions completed this month</span>'+btn('This month','cal-now','ghost')+'</div></section>'+
+dates.map(d=>'<button class="datecell '+(d.startsWith(calMonth)?'':'outside ')+(complete(d)?'complete ':'')+(d===today()?'today-cell':'')+'" data-action="goto" data-value="'+d+'" aria-label="'+h(fmt(d)+' '+TYPES[type(d)].name+(complete(d)?', complete':'')+(isMonday(d)?', weigh-in '+(weightOn(d)!==null?'recorded':'scheduled') :''))+'"><strong>'+parse(d).getDate()+'</strong><small>'+(complete(d)?'✓ ':'')+h(TYPES[type(d)].short)+'</small>'+(isMonday(d)?'<span class="calendar-weigh '+(weightOn(d)!==null?'weigh-done':'')+'">'+(weightOn(d)!==null?'✓ Weight':'Weigh-in')+'</span>':'')+(d===firstMonthlyMonday(month(d))?'<span class="calendar-weigh">Fit check</span>':'')+'</button>').join('')+'</div><div class="profile-line section-gap"><span class="small muted">'+checkedSessions(calMonth).length+' sessions completed this month</span>'+btn('This month','cal-now','ghost')+'</div></section>'+
 section('Training history',records.length?'<div class="month-list">'+records.map(d=>'<button class="history-row" data-action="goto" data-value="'+d+'"><div><strong>'+h(TYPES[type(d)].name)+'</strong><small>'+h(fmt(d,{weekday:'short',month:'short',day:'numeric'}))+'</small></div><span class="'+(complete(d)?'success-text':'muted')+'">'+(complete(d)?'✓ Complete':'In progress')+'</span></button>').join('')+'</div>':'<div class="empty">No sessions recorded this month.</div>');
 }
 const fields=[['weight','Body weight (lb)','Enter weight'],['waist','Waist at navel (in)','Optional'],['pullups','Strict pull-ups','0'],['pushups','Strict push-ups','Optional'],['hang','Dead hang (sec)','Optional'],['resthr','Resting heart rate (bpm)','Optional']];
@@ -258,24 +386,24 @@ function performanceSummary(m){
 function progress(){
 const g=getGoal(progressMonth),current=state.metrics[selected]||{},wt=latestMetric('weight'),waist=latestMetric('waist'),pull=latestMetric('pullups'),base=Number(state.metrics[metricRecords().find(d=>state.metrics[d].weight!==''&&state.metrics[d].weight!=null)]?.weight??NaN),delta=wt&&Number.isFinite(base)?Number(wt.value)-base:null;
 let recent=metricRecords().reverse().slice(0,12);
-return '<div class="page-head"><div><div class="eyebrow">Measure what matters</div><h1>STATS</h1><p class="subtitle">Train for performance, not just the scale.</p></div></div><div class="stats">'+stat('WEIGHT CHANGE',delta===null?'—':(delta>0?'+':'')+Math.round(delta*10)/10+' lb','Since first check-in')+stat('WAIST',waist?h(waist.value)+' in':'—','Latest measurement')+stat('PULL-UPS',pull?h(pull.value):'—','Latest strict test')+'</div>'+
-performanceSummary(progressMonth)+section('Weight trend',weightChart()+'<div class="small muted">Weight can fluctuate. Review the overall trend alongside strength and waist measurements.</div>')+
-'<section class="card goal-card"><div class="calendar-head">'+btn('‹','goal-prev','ghost')+'<h2>'+h(monthTitle(progressMonth))+'</h2>'+btn('›','goal-next','ghost')+'</div><div class="eyebrow">Monthly benchmark</div><h2>'+h(g.title)+'</h2><p>'+h(g.focus)+'</p>'+benchmark('Optional body weight goal',g.weight,latestMetric('weight',progressMonth)?.value??null,'lb','down')+benchmark('Strict pull-ups',g.pullups,latestMetric('pullups',progressMonth)?.value??null,'reps')+benchmark('Strength sessions',g.workouts,actualStrength(progressMonth),'sessions')+benchmark('Average cardio per week',g.cardio,actualCardio(progressMonth),'min')+
-'<details><summary>Edit this month’s benchmarks</summary><p>These are adjustable guideposts, not deadlines or requirements. Leave a goal blank if not relevant.</p><div class="form-grid">'+[['weight','Weight (lb)'],['pullups','Pull-ups'],['workouts','Strength sessions'],['cardio','Cardio min / week']].map(([id,label])=>'<label class="field-wrap"><span class="field-label">'+label+'</span>'+num('goal-'+id,g[id],'Optional')+'</label>').join('')+'</div><label class="field-wrap section-gap"><span class="field-label">Focus for this month</span><textarea data-field="goal-focus" placeholder="Your goal…">'+h(g.focus)+'</textarea></label>'+btn('Save benchmarks','save-goals','primary full section-gap')+'</details></section>'+
+return '<div class="page-head"><div><div class="eyebrow">Measure what matters</div><h1>STATS</h1><p class="subtitle">Train for performance, not just the scale.</p></div></div><div class="stats">'+stat('WEIGHT CHANGE',delta===null?'—':(delta>0?'+':'')+Math.round(delta*10)/10+' lb','Since first check-in')+stat('WAIST',waist?h(waist.value)+' in':'—','Latest measurement')+stat('STRICT PULL-UPS',bestStrictRecorded('')??'—','Best recorded strict set/test')+'</div>'+
+performanceSummary(progressMonth)+pullupStats(progressMonth)+section('Weight trend',weightChart()+'<div class="small muted">Weight can fluctuate. Review the overall trend alongside strength and waist measurements.</div>')+mondayHistory()+
+'<section class="card goal-card"><div class="calendar-head">'+btn('‹','goal-prev','ghost')+'<h2>'+h(monthTitle(progressMonth))+'</h2>'+btn('›','goal-next','ghost')+'</div><div class="eyebrow">Monthly benchmark</div><h2>'+h(g.title)+'</h2><p>'+h(g.focus)+'</p>'+benchmark('Optional body weight goal',g.weight,latestMetric('weight',progressMonth)?.value??null,'lb','down')+benchmark('Strict pull-ups',g.pullups,bestStrictRecorded(progressMonth),'reps')+benchmark('Strength sessions',g.workouts,actualStrength(progressMonth),'sessions')+benchmark('Average cardio per week',g.cardio,actualCardio(progressMonth),'min')+
+'<details><summary>Edit this month’s benchmarks</summary><p>These are adjustable guideposts, not deadlines or requirements. Leave a goal blank if not relevant.</p><div class="form-grid">'+[['weight','Weight (lb)'],['pullups','Pull-ups'],['workouts','Strength sessions'],['cardio','Cardio min / week']].map(([id,label])=>'<label class="field-wrap"><span class="field-label">'+label+'</span>'+num('goal-'+id,g[id],'Optional')+'</label>').join('')+'</div><label class="field-wrap section-gap"><span class="field-label">Focus for this month</span><textarea data-field="goal-focus" placeholder="Your goal…">'+h(g.focus)+'</textarea></label>'+btn('Save benchmarks','save-goals','primary full section-gap')+'</details></section>'+clothingCard(progressMonth)+
 '<section class="card"><div class="card-title"><h2>Record a check-in</h2></div><label class="field-wrap"><span class="field-label">Check-in date</span><input type="date" id="checkinDate" value="'+selected+'"></label><div class="form-grid section-gap">'+fields.map(([id,label,ph])=>'<label class="field-wrap"><span class="field-label">'+label+'</span>'+num('metric-'+id,current[id],ph)+'</label>').join('')+'</div>'+btn('Save check-in','save-checkin','primary full section-gap')+'<p class="small muted">Measure under similar conditions. Test maximum reps occasionally, only when rested and comfortable.</p></section>'+
 section('Check-in history',recent.length?'<div class="month-list">'+recent.map(d=>{const r=state.metrics[d];return '<button class="history-row" data-action="edit-checkin" data-value="'+d+'"><div><strong>'+h(fmt(d,{month:'short',day:'numeric',year:'numeric'}))+'</strong><small>'+fields.filter(([id])=>r[id]!==''&&r[id]!=null).map(([id,l])=>h(l)+': '+h(r[id])).join(' · ')+'</small></div><span class="muted">Edit</span></button>'}).join('')+'</div>':'<div class="empty">No check-ins yet.</div>');
 }
 function program(){
 return '<div class="page-head"><div><div class="eyebrow">The long game</div><h1>PROGRAM</h1><p class="subtitle">A repeatable plan. No finish line.</p></div></div>'+
-section('Weekly training split','<div class="plan-list">'+[['Monday','Strength A / B'],['Tuesday','Peloton bike + mobility'],['Wednesday','Strength B / A'],['Thursday','Incline treadmill + mobility'],['Friday','Strength A / B'],['Saturday','Endurance ride or walk + mobility'],['Sunday','Recovery & mobility']].map(([d,n])=>'<div class="plan-row"><span>'+d+'</span><strong>'+n+'</strong></div>').join('')+'</div><p class="small muted">Alternate A/B/A and B/A/B every week. Change any date’s workout from Training if your schedule shifts.</p>')+
+section('Weekly training split','<div class="plan-list">'+[['Monday','Strength A / B + weigh-in'],['Tuesday','Peloton bike + mobility'],['Wednesday','Strength B / A'],['Thursday','Incline treadmill + mobility'],['Friday','Strength A / B'],['Saturday','Endurance ride or walk + mobility'],['Sunday','Recovery & mobility']].map(([d,n])=>'<div class="plan-row"><span>'+d+'</span><strong>'+n+'</strong></div>').join('')+'</div><p class="small muted">Alternate A/B/A and B/A/B every week. Change any date’s workout from Training if your schedule shifts.</p>')+
 section('Strength progression','<details><summary>Weeks 1–2 · Ease in</summary><p>Two working sets per exercise. Practice form and use a load that leaves 2–3 good repetitions in reserve. Warm up before working sets.</p></details><details><summary>Weeks 3–18 · Build steadily</summary><p>Increase to the planned working sets when recovery allows. When you can complete every target rep with good form, use the smallest available increase. If you feel under-recovered, reduce load or volume.</p></details><details><summary>Pull-up progression</summary><ul><li>Weeks 1–4: dead hangs, scapular pull-ups, assisted pull-ups and pulldowns.</li><li>Weeks 5–8: reduce assistance when ready. Add controlled negatives if comfortable.</li><li>Weeks 9–12: attempt a strict rep when fresh, continue assistance as needed.</li><li>Weeks 13+: accumulate quality reps. Aim for five consecutive reps if ready.</li></ul></details><details><summary>Beyond May · Maintain & build</summary><p>Keep the A/B cycle rolling indefinitely. Set new benchmarks each month. Take lighter weeks whenever fatigue builds. Consistency, recovery and quality reps matter more than aggressive progression.</p></details><div class="notice">This is a general training plan, not medical treatment. If you have a medical condition or take prescribed medication, discuss changes in exercise intensity with your clinician. Stop for chest pain, faintness, or unusual shortness of breath; seek medical help if necessary.</div>')+
-section('Program settings',suggestionSettings()+'<label class="field-wrap"><span class="field-label">Program start date (rotation anchor)</span><input type="date" id="startDate" value="'+state.start+'"></label><p class="small muted">Changing the start date changes the suggested A/B rotation for dates without a saved workout. Historical sessions retain their workout types.</p>'+btn('Save start date','save-start','primary')+'<p class="small muted">Current program: '+h(fmt(state.start,{month:'long',day:'numeric',year:'numeric'}))+' onward.</p>')+
+section('Program settings',suggestionSettings()+hydrationSettings()+'<label class="field-wrap"><span class="field-label">Program start date (rotation anchor)</span><input type="date" id="startDate" value="'+state.start+'"></label><p class="small muted">Changing the start date changes the suggested A/B rotation for dates without a saved workout. Historical sessions retain their workout types.</p>'+btn('Save start date','save-start','primary')+'<p class="small muted">Current program: '+h(fmt(state.start,{month:'long',day:'numeric',year:'numeric'}))+' onward.</p>')+
 section('Your data & backups','<p class="small muted">All entries autosave in this browser’s local storage. Nothing you type is sent to a fitness server. Data does not automatically sync between devices and can be lost if browser data is cleared. Export regular backups; import them to restore your log.</p><div class="buttons">'+btn('Export backup','export-json','primary')+btn('Import backup','import-json')+btn('Export CSV','export-csv')+'</div><p class="small muted">For iPhone: open the published app in Safari, use Share, then Add to Home Screen. Keep using the same installed app/browser and back it up before changing devices.</p>');
 }
 function render(){
 $('#todayLabel').textContent=fmt(today(),{weekday:'short',month:'short',day:'numeric'});
 document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});
-$('#app').innerHTML=({training,calendar,progress,plan:program})[tab]();
+$('#app').innerHTML=({training,calendar,progress,hydration,plan:program})[tab]();
 }
 function updateSessionField(field,value){const s=session(selected,type(selected),true);s[field]=value;save(false)}
 function preserveHistorical(){for(const [d,day] of Object.entries(state.days))if(!day.override&&Object.keys(day.sessions||{}).length)day.override=type(d)}
@@ -287,6 +415,14 @@ if(a==='goto')selectDate(v);
 else if(a==='day-prev')selectDate(add(selected,-1));
 else if(a==='day-next')selectDate(add(selected,1));
 else if(a==='day-today')selectDate(today());
+else if(a==='save-weighin'){const el=$('#mondayWeight'),v=Number(el.value);if(!isMonday(selected)||!el.value||!Number.isFinite(v)||v<=0){toast('Enter a valid weight.');return}(state.metrics[selected]??={}).weight=v;save(false);render();toast('Monday weigh-in saved.')}
+else if(a==='goto-clothing'){progressMonth=month(selected);nav('progress');$('#clothingCard')?.scrollIntoView({behavior:'smooth'})}
+else if(a==='open-clothing-month'){progressMonth=v;render();$('#clothingCard')?.scrollIntoView({behavior:'smooth'})}
+else if(a==='save-clothing'){const d=$('#clothingDate').value;if(!validDate(d)||month(d)!==progressMonth){toast('Choose a date in this month.');return}const r={date:d,pantsSize:$('#pantsSize').value.trim(),pantsFit:$('#pantsFit').value,shirtSize:$('#shirtSize').value.trim(),shirtFit:$('#shirtFit').value,beltNotch:$('#beltNotch').value.trim(),notes:$('#clothingNotes').value.trim()};if(!Object.entries(r).some(([k,v])=>k!=='date'&&v)){toast('Enter at least one clothing detail.');return}(state.clothing??={})[progressMonth]=r;save(false);render();toast('Clothing check-in saved.')}
+else if(a==='water-prev'||a==='water-next'||a==='water-today'||a==='water-goto'){const d=a==='water-today'?today():a==='water-goto'?v:add(waterDate,a==='water-prev'?-1:1);if(validDate(d)&&d<=today()){waterDate=d;render()}}
+else if(a==='water-add'||a==='water-custom'){const n=Number(a==='water-add'?v:$('#waterCustom').value);if(!logWater(waterDate,n)){toast('Enter a positive amount already consumed.');return}save(false);render();toast(n+' fl oz recorded.')}
+else if(a==='water-undo'||a==='water-remove'){const entries=state.hydration?.[waterDate];const i=a==='water-undo'?(entries?.length??0)-1:Number(v);if(Array.isArray(entries)&&Number.isInteger(i)&&i>=0&&i<entries.length){entries.splice(i,1);if(!entries.length)delete state.hydration[waterDate];save(false);render();toast('Entry removed.')}}
+else if(a==='save-water-target'){const n=Number($('#waterTarget').value);if(!Number.isFinite(n)||n<=0||n>128){toast('Choose a target from 1–128 fl oz.');return}(state.settings??={}).waterTarget=n;save(false);render();toast('Water target saved.')}
 else if(a==='toggle-complete'){const s=session(selected,type(selected),true);s.complete=!s.complete;save(false);render();toast(s.complete?'Session marked complete.':'Session reopened.')}
 else if(a==='set-intensity'){if(!Object.hasOwn(MODES,v))return;(state.settings??={}).intensity=v;save(false);render();toast('Progression mode: '+MODES[v].label)}
 else if(a==='rate-exercise'){const [id,raw]=v.split(':');const rating=Number(raw);if(!TYPES[type(selected)].ex?.some(x=>x.id===id)||!validRating(rating))return;const ss=session(selected,type(selected),true);ss.ratings??={};if(ss.ratings[id]===rating)delete ss.ratings[id];else ss.ratings[id]=rating;save(false);render()}
@@ -303,16 +439,28 @@ else if(a==='export-csv')exportCSV()
 else if(a==='import-json')$('#importFile').click()
 });
 document.addEventListener('input',ev=>{
-const el=ev.target,f=el.dataset.field;if(!f||el.type==='checkbox')return;
+const el=ev.target,f=el.dataset.field;if(!f||el.type==='checkbox'||f==='pull-method'||f==='pull-band')return;
 if(el.type==='number'&&el.value!==''&&(!Number.isFinite(+el.value)||+el.value<0||f==='rpe'&&+el.value>10)){return}
 const value=el.type==='number'?(el.value===''?'':Number(el.value)):el.value;
-if(f==='reps'||f==='weight'){setEntry(selected,el.dataset.ex,+el.dataset.set)[f]=value;save(false)}
+if(f==='pull-bandnote'){setEntry(selected,'pullup',+el.dataset.set).bandNote=value;save(false)}
+else if(f==='reps'||f==='weight'){setEntry(selected,el.dataset.ex,+el.dataset.set)[f]=value;save(false)}
 else if(f.startsWith('metric-')){(state.metrics[selected]??={})[f.slice(7)]=value;save(false)}
 else if(f.startsWith('goal-')){(state.goals[progressMonth]??={})[f.slice(5)]=value;save(false)}
 else updateSessionField(f,value)
 });
 document.addEventListener('change',ev=>{
 const el=ev.target,f=el.dataset.field;if(el.id==='selectDate'){selectDate(el.value);return}
+if(el.id==='waterDate'){if(validDate(el.value)&&el.value<=today()){waterDate=el.value;render()}return}
+if(f==='pull-method'||f==='pull-band'){
+ const i=Number(el.dataset.set);if(!Number.isInteger(i)||i<0||i>=12)return;
+ const r=setEntry(selected,'pullup',i);
+ if(f==='pull-method'){
+   if(el.value&&!Object.hasOwn(PULL_METHODS,el.value))return;
+   if(el.value){const old=pullMethod(r);r.assistMethod=el.value;if((el.value==='machine'||el.value==='other')&&(old==='strict'||old==='band'))r.weight='';if(el.value==='strict')r.weight=0;if(el.value==='band'){r.weight='';if(r.band===undefined)r.band='';}}
+   else delete r.assistMethod;
+ }else {if(el.value&&!Object.hasOwn(BANDS,el.value))return;r.band=el.value}
+ save(false);render();return;
+}
 if(el.id==='checkinDate'){if(validDate(el.value)){selected=el.value;render()}return}
 if(el.id==='workoutType'){if(Object.hasOwn(TYPES,el.value)){(state.days[selected]??={sessions:{}}).override=el.value;save(false);render()}return}
 if((f==='reps'||f==='weight')&&el.type==='number'){const ss=existing(selected);if(validRating(ss.ratings?.[el.dataset.ex])){const ex=TYPES[type(selected)].ex?.find(x=>x.id===el.dataset.ex);if(ex){const panel=el.closest('.exercise');const existingRatings=panel?.querySelector('.rating-panel');if(existingRatings){let ending=existingRatings.nextElementSibling;if(ending?.classList.contains('coach-tip')||ending?.classList.contains('coach-unavailable'))ending.remove();const hist=exerciseHistory(selected,ex.id,true);const rec=hist[0]?.date===selected?nextSuggestion(ex,hist):null;existingRatings.insertAdjacentHTML('afterend',rec?suggestionMarkup(ex,rec,'Next-session suggestion'):'<div class="small muted coach-unavailable">Log actual reps/load and check off working sets to receive a suggestion.</div>');}}}return}
@@ -324,7 +472,7 @@ if(f==='sauna'){updateSessionField('sauna',el.checked)}
 });
 function download(name,data,mime){let u=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);toast('Export prepared.')}
 function exportCSV(){
- const header=['Date','Session','Completed','Exercise','Set','Reps/seconds','Weight or assistance (lb)','Set complete','Difficulty (1–5)','Cardio minutes','Distance mi','Avg HR','Effort','Notes','Weight lb','Waist in','Pull-ups','Push-ups','Hang seconds','Resting HR','Mobility movements completed','Sauna'];
+ const header=['Date','Session','Completed','Exercise','Set','Reps/seconds','Weight or assistance (lb)','Set complete','Difficulty (1–5)','Cardio minutes','Distance mi','Avg HR','Effort','Notes','Weight lb','Waist in','Pull-ups','Push-ups','Hang seconds','Resting HR','Mobility movements completed','Sauna','Pull-up assistance method','Band color / description','Water intake fl oz','Pants size','Pants fit','Shirt size','Shirt fit','Belt notch','Clothing notes'];
  const cells=[header],row=(columns={})=>{const r=Array(header.length).fill('');for(const [i,v] of Object.entries(columns))r[+i]=v??'';cells.push(r)};
  for(const d of Object.keys(state.days).sort()){
    for(const [t,s] of Object.entries(state.days[d].sessions||{})){
@@ -335,17 +483,19 @@ function exportCSV(){
        const common={...base,3:(TYPES[t]?.ex||[]).find(x=>x.id===ex)?.name||ex,8:s.ratings?.[ex]};
        const entries=s.exercises?.[ex]||[];
        if(!entries.length)row(common);
-       for(const [i,r] of entries.entries())row({...common,4:i+1,5:r.reps,6:r.weight,7:!!r.done});
+       for(const [i,r] of entries.entries())row({...common,4:i+1,5:r.reps,6:r.weight,7:!!r.done,22:ex==='pullup'?pullLabel(r):'',23:ex==='pullup'&&pullMethod(r)==='band'?bandLabel(r):''});
      }
    }
  }
  for(const d of metricRecords()){
    const r=state.metrics[d];row({0:d,1:'Check-in',14:r.weight,15:r.waist,16:r.pullups,17:r.pushups,18:r.hang,19:r.resthr});
  }
+ for(const d of Object.keys(state.hydration||{}).sort())row({0:d,1:'Hydration',24:waterTotal(d)});
+ for(const [m,r] of Object.entries(state.clothing||{}).sort())row({0:r.date,1:'Monthly clothing fitment',25:r.pantsSize,26:r.pantsFit,27:r.shirtSize,28:r.shirtFit,29:r.beltNotch,30:r.notes});
  const safe=x=>{let s=String(x??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
  download('Conquer-log-'+today()+'.csv',cells.map(r=>r.map(safe).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
-function validBackup(p){if(!p||p.version!==1||!validDate(p.start)||!plain(p.days)||!plain(p.metrics)||!plain(p.goals)||p.settings!==undefined&&(!plain(p.settings)||p.settings.intensity!==undefined&&!Object.hasOwn(MODES,p.settings.intensity)))return false;for(const [d,b] of Object.entries(p.days)){if(!validDate(d)||!plain(b)||!plain(b.sessions)||b.override&&!Object.hasOwn(TYPES,b.override))return false;for(const [t,s] of Object.entries(b.sessions)){if(!Object.hasOwn(TYPES,t)||!plain(s)||s.exercises&&!plain(s.exercises)||s.mob&&!plain(s.mob)||s.ratings!==undefined&&(!plain(s.ratings)||Object.entries(s.ratings).some(([id,r])=>!TYPES[t].ex?.some(x=>x.id===id)||!validRating(r))))return false;for(const rows of Object.values(s.exercises||{}))if(!Array.isArray(rows)||rows.length>12||rows.some(r=>!plain(r)))return false}}for(const [d,m] of Object.entries(p.metrics)){if(!validDate(d)||!plain(m)||Object.values(m).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}for(const [m,g] of Object.entries(p.goals)){if(!/^\d{4}-\d{2}$/.test(m)||!plain(g)||Object.values(g).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}return true}
+function validBackup(p){if(!p||p.version!==1||!validDate(p.start)||!plain(p.days)||!plain(p.metrics)||!plain(p.goals)||p.settings!==undefined&&(!plain(p.settings)||p.settings.intensity!==undefined&&!Object.hasOwn(MODES,p.settings.intensity)||p.settings.waterTarget!==undefined&&(!finiteEntry(p.settings.waterTarget)||Number(p.settings.waterTarget)<=0||Number(p.settings.waterTarget)>128)))return false;if(p.hydration!==undefined&&(!plain(p.hydration)||Object.entries(p.hydration).some(([d,rows])=>!validDate(d)||!Array.isArray(rows)||rows.some(x=>!plain(x)||!finiteEntry(x.oz)||Number(x.oz)<=0||Number(x.oz)>256||typeof x.at!=='string'||!Number.isFinite(Date.parse(x.at))))))return false;if(p.clothing!==undefined&&(!plain(p.clothing)||Object.entries(p.clothing).some(([m,r])=>!plain(r)||!validDate(r.date)||month(r.date)!==m||Object.values(r).some(v=>typeof v!=='string'))))return false;for(const [d,b] of Object.entries(p.days)){if(!validDate(d)||!plain(b)||!plain(b.sessions)||b.override&&!Object.hasOwn(TYPES,b.override))return false;for(const [t,s] of Object.entries(b.sessions)){if(!Object.hasOwn(TYPES,t)||!plain(s)||s.exercises&&!plain(s.exercises)||s.mob&&!plain(s.mob)||s.ratings!==undefined&&(!plain(s.ratings)||Object.entries(s.ratings).some(([id,r])=>!TYPES[t].ex?.some(x=>x.id===id)||!validRating(r))))return false;for(const rows of Object.values(s.exercises||{}))if(!Array.isArray(rows)||rows.length>12||rows.some(r=>!plain(r)||r.assistMethod!==undefined&&!Object.hasOwn(PULL_METHODS,r.assistMethod)||r.band!==undefined&&r.band!==''&&!Object.hasOwn(BANDS,r.band)||r.bandNote!==undefined&&typeof r.bandNote!=='string'))return false}}for(const [d,m] of Object.entries(p.metrics)){if(!validDate(d)||!plain(m)||Object.values(m).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}for(const [m,g] of Object.entries(p.goals)){if(!/^\d{4}-\d{2}$/.test(m)||!plain(g)||Object.values(g).some(v=>typeof v!=='number'&&typeof v!=='string'))return false}return true}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)}
 $('#importFile').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;try{const p=JSON.parse(await f.text());if(!validBackup(p))throw Error('Invalid backup');if(!confirm('Replace this device’s current training log with this backup? Export your current data first if needed.'))return;state=p;save(false);render();toast('Backup restored.')}catch{toast('Could not import: choose a valid CONQUER backup.')}});
 render();

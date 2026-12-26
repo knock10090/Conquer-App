@@ -16,9 +16,15 @@ Training data and measurements stay in browser local storage. The package starts
 The service worker caches static assets for offline use after a successful first load. All data is local, and clearing browser/app data may erase logs.
 
 ## Updating a live Conquer installation
-Before changing the repo, export a JSON backup from Program. Replace the existing app files (and add the new icon files). Keep the same GitHub Pages address, and your existing workouts should remain available because the data key has not changed. Refresh once Pages republishes; service worker v2 updates the cache. iOS may retain the original home-screen icon, so if it still shows the old C, add the app to your Home Screen again after making a backup. Do not clear your browser/app data to update.
+Before changing the repo, export a JSON backup from Program. Replace the existing app files (and add the new icon files). Keep the same GitHub Pages address, and your existing workouts should remain available because the data key has not changed. Refresh once Pages republishes; service worker v3 updates the cache. iOS may retain the original home-screen icon, so if it still shows the old C, add the app to your Home Screen again after making a backup. Do not clear your browser/app data to update.
 
 ## Difficulty and progression
 Each strength exercise has a 1–5 difficulty rating. Rate after completing and logging working sets. The previous session's working target is shown before the next session's sets; a new recommendation appears after rating your current exercise. Under Program > Program settings choose Easy, Medium, Hard or Insane. Mode changes the progression pace, not the need for good form and recovery. Suggestions are optional; they do not automatically change your log. The app uses completed, rated sets, increases reps/time before load, and requires two successful easy sessions at the same load before suggesting a small load increase. High difficulty means hold or reduce effort, regardless of mode. Use the same exercise variation/equipment for comparable results. No training to failure or maximal lifting required.
 
 Background: ACSM 2026 resistance training guidelines (https://acsm.org/resistance-training-guidelines-update-2026/) and AHA 2023 resistance exercise scientific statement (https://pmc.ncbi.nlm.nih.gov/articles/PMC11209834/). Conquer's four intensity algorithms are custom heuristic suggestions, not clinical recommendations.
+
+## New in 1.2
+- Monday weigh-in cards and calendar reminders; completed Monday records appear in Stats.
+- Monthly clothing fitment check-ins for pants, shirt, fit, belt and notes. The first Monday is a check-in reminder; any date in that month may be used.
+- Hydration tab with a one-gallon (128 US fl oz) default tracking target, quick amounts, custom entry, previous dates, blue meter and undo. Adjust the target in Program. Never force a fluid quota; drink according to your needs and clinician-directed limits.
+- Pull-up type is recorded per set (strict, band, machine, or other assisted). Band colors are not standardized and the app never assigns numerical resistance based on color. Assisted and strict reps are separate in Stats; older records lacking assistance type remain unclassified unless a positive assistance amount was logged. Your existing JSON backups remain compatible.

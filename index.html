@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Your personal strength, conditioning and mobility training log.">
 <title>Conquer</title>
-<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="manifest" href="manifest.webmanifest?v=3">
 <link rel="icon" href="conquer-icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="conquer-touch-180.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top"><div class="top-inner"><div class="wordmark">Conquer<span>.</span></div><div class="top-right"><span class="live"></span><span id="todayLabel"></span></div></div></header>
@@ -19,17 +19,17 @@
 <aside class="side">
   <div class="art"><img src="hero.jpeg" alt="Believe artwork supplied by the user"><div class="art-shade"></div><div class="art-copy"><span>THE STANDARD IS SET.</span><strong>CONQUER.</strong></div></div>
   <nav class="desktop-nav" aria-label="Navigation">
-    <button data-tab="training"><span class="nav-symbol">◈</span> Training</button><button data-tab="calendar"><span class="nav-symbol">▦</span> Calendar</button><button data-tab="progress"><span class="nav-symbol">↗</span> Stats</button><button data-tab="plan"><span class="nav-symbol">≡</span> Program</button>
+    <button data-tab="training"><span class="nav-symbol">◈</span> Training</button><button data-tab="calendar"><span class="nav-symbol">▦</span> Calendar</button><button data-tab="progress"><span class="nav-symbol">↗</span> Stats</button><button data-tab="hydration"><span class="nav-symbol water-nav">●</span> Hydration</button><button data-tab="plan"><span class="nav-symbol">≡</span> Program</button>
   </nav>
   <div class="side-foot">YOUR TRAINING. YOUR PACE.<br><span>Local training log</span></div>
 </aside>
 <main id="app" aria-live="polite"></main>
 </div>
 <nav class="bottom-nav" aria-label="Navigation">
-<button data-tab="training"><span>◈</span>Training</button><button data-tab="calendar"><span>▦</span>Calendar</button><button data-tab="progress"><span>↗</span>Stats</button><button data-tab="plan"><span>≡</span>Program</button>
+<button data-tab="training"><span>◈</span>Training</button><button data-tab="calendar"><span>▦</span>Calendar</button><button data-tab="progress"><span>↗</span>Stats</button><button data-tab="hydration"><span class="water-nav">●</span>Hydration</button><button data-tab="plan"><span>≡</span>Program</button>
 </nav>
 <div id="toast" role="status"></div>
 <input id="importFile" type="file" accept=".json,application/json" hidden>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
 </body></html>
