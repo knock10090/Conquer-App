@@ -120,3 +120,11 @@
 .mobility-row .description small{display:block}
 .workout-heading h2{margin:0}
 @media(max-width:560px){.med-detail{padding-left:0}.med-detail .field-label{font-size:12px}.exercise-link{min-width:34px;min-height:34px}}
+
+/* Mixed strength / conditioning and military calisthenics. */
+.conditioning-block{border:1px solid var(--line);background:#202223;border-radius:11px;padding:13px;margin:14px 0}
+.conditioning-block .section-gap{margin-top:12px}
+.bodyweight-row{grid-template-columns:65px minmax(0,1fr) 34px}
+.circuit-toggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.circuit-rounds .btn{min-width:50px}
+@media(max-width:760px){.bodyweight-row{grid-template-columns:60px minmax(0,1fr) 27px}.conditioning-block{padding:11px}.circuit-toggle{font-size:12px}}
